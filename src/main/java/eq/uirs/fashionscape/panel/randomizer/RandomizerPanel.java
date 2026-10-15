@@ -11,19 +11,23 @@ import eq.uirs.fashionscape.core.layer.ModelType;
 import eq.uirs.fashionscape.core.model.ModelInfo;
 import eq.uirs.fashionscape.data.color.ColorType;
 import eq.uirs.fashionscape.data.color.Colorable;
+import eq.uirs.fashionscape.panel.ExpandedSections;
 import eq.uirs.fashionscape.panel.PanelUtil;
-import java.awt.BorderLayout;
+import eq.uirs.fashionscape.panel.SectionToggle;
 import java.awt.Color;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
+import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -36,7 +40,7 @@ import net.runelite.client.ui.FontManager;
 import net.runelite.client.util.ImageUtil;
 
 /**
- * Expandable panel with the randomize action and the locks it respects
+ * Expandable panel with the randomize action, plus a collapsible section for the locks it respects
  */
 public class RandomizerPanel extends JPanel
 {
@@ -44,6 +48,7 @@ public class RandomizerPanel extends JPanel
 	private static final int COLUMNS = 7;
 	private static final int ICON_SIZE = 20;
 	private static final int GAP = 2;
+	private static final String KEY_LOCKS_EXPANDED = "randomizerLocksExpanded";
 	// equipment slots first, then base models
 	private static final List<KitType> SLOTS = ImmutableList.of(KitType.HEAD, KitType.CAPE, KitType.AMULET,
 		KitType.WEAPON, KitType.TORSO, KitType.SHIELD, KitType.LEGS, KitType.HANDS, KitType.BOOTS, KitType.HAIR,
@@ -54,25 +59,26 @@ public class RandomizerPanel extends JPanel
 
 	private final FashionManager fashionManager;
 	private final JButton randomizeButton = new JButton("Randomize", PanelUtil.icon("shuffle"));
+	private final JLabel filtersLabel = createLabel("");
 	private final Map<KitType, LockToggle> slotToggles = new EnumMap<>(KitType.class);
 	private final Map<ColorType, LockToggle> colorToggles = new EnumMap<>(ColorType.class);
 	private final LockToggle iconToggle;
-	private final JPanel content = new JPanel(new GridBagLayout());
-	private final GridBagConstraints constraints = new GridBagConstraints();
+	private final JButton unlockSlotsButton = createUnlockButton("Unlock all slots");
+	private final JButton unlockColorsButton = createUnlockButton("Unlock all colours");
+	private final SectionToggle locksToggle;
 
-	public RandomizerPanel(FashionManager fashionManager, Runnable onRandomize)
+	public RandomizerPanel(FashionManager fashionManager, ExpandedSections sections, Runnable onRandomize,
+						   Runnable onShowFilters)
 	{
 		this.fashionManager = fashionManager;
-		setLayout(new BorderLayout());
+		setLayout(new GridBagLayout());
 		setBackground(ColorScheme.DARK_GRAY_COLOR);
 		setBorder(new EmptyBorder(5, 10, 0, 10));
-		content.setBackground(BACKGROUND);
-		content.setBorder(new EmptyBorder(5, 5, 5, 5));
-		add(content, BorderLayout.CENTER);
 
 		randomizeButton.setFocusPainted(false);
 		randomizeButton.addMouseListener(PanelUtil.hoverCursor(randomizeButton));
 		randomizeButton.addActionListener(e -> onRandomize.run());
+		setUpFiltersLabel(onShowFilters);
 
 		JPanel slotGrid = createGrid();
 		for (KitType slot : SLOTS)
@@ -87,6 +93,8 @@ public class RandomizerPanel extends JPanel
 		iconToggle = new LockToggle(slotImage("icon"), "jaw icon", fashionManager::toggleIconLocked);
 		iconToggle.setLocked(fashionManager.isIconLocked());
 		slotGrid.add(iconToggle);
+		unlockSlotsButton.addActionListener(e -> fashionManager.unlockAllSlots());
+		addToLastColumn(slotGrid, unlockSlotsButton);
 
 		JPanel colorGrid = createGrid();
 		for (ColorType type : COLOR_GLYPHS.keySet())
@@ -97,35 +105,58 @@ public class RandomizerPanel extends JPanel
 			colorToggles.put(type, toggle);
 			colorGrid.add(toggle);
 		}
+		unlockColorsButton.addActionListener(e -> fashionManager.unlockAllColors());
+		addToLastColumn(colorGrid, unlockColorsButton);
 
-		constraints.fill = GridBagConstraints.HORIZONTAL;
-		constraints.weightx = 1;
-		constraints.gridx = 0;
-		constraints.gridy = 0;
-		addRow(randomizeButton, 0);
-		addRow(createLabel("Slot locks"), 10);
-		addRow(slotGrid, 5);
-		addRow(createLabel("Colour locks"), 10);
-		addRow(colorGrid, 5);
-		refreshRandomizeEnabled();
+		JPanel locksSection = new JPanel(new GridBagLayout());
+		locksSection.setBackground(BACKGROUND);
+		locksSection.setBorder(new EmptyBorder(5, 5, 5, 5));
+		addRow(locksSection, createLabel("Slot locks"), 0);
+		addRow(locksSection, slotGrid, 5);
+		addRow(locksSection, createLabel("Colour locks"), 10);
+		addRow(locksSection, colorGrid, 5);
+
+		boolean locksExpanded = sections.isExpanded(KEY_LOCKS_EXPANDED, false);
+		locksSection.setVisible(locksExpanded);
+		locksToggle = new SectionToggle("locks", locksExpanded, expanded -> {
+			sections.setExpanded(KEY_LOCKS_EXPANDED, expanded);
+			locksSection.setVisible(expanded);
+			revalidate();
+		});
+		JPanel toggleBar = new JPanel(new GridLayout(1, 0, 5, 0));
+		toggleBar.setOpaque(false);
+		toggleBar.add(locksToggle);
+
+		addRow(this, randomizeButton, 0);
+		addRow(this, filtersLabel, 5);
+		addRow(this, toggleBar, 5);
+		addRow(this, locksSection, 5);
+		refreshLockControls();
+	}
+
+	// hidden while no filters are active
+	public void setFilterCount(int count)
+	{
+		filtersLabel.setText(count + (count == 1 ? " search filter" : " search filters") + " active");
+		filtersLabel.setVisible(count > 0);
 	}
 
 	public void onLockChanged(LockChanged e)
 	{
 		slotToggles.get(e.getSlot()).setLocked(e.isLocked());
-		refreshRandomizeEnabled();
+		refreshLockControls();
 	}
 
 	public void onIconLockChanged(IconLockChanged e)
 	{
 		iconToggle.setLocked(e.isLocked());
-		refreshRandomizeEnabled();
+		refreshLockControls();
 	}
 
 	public void onColorLockChanged(ColorLockChanged e)
 	{
 		colorToggles.get(e.getType()).setLocked(e.isLocked());
-		refreshRandomizeEnabled();
+		refreshLockControls();
 	}
 
 	public void onColorChanged(ColorChanged e)
@@ -137,11 +168,44 @@ public class RandomizerPanel extends JPanel
 		}
 	}
 
-	private void refreshRandomizeEnabled()
+	private void setUpFiltersLabel(Runnable onShowFilters)
 	{
-		boolean anySlotUnlocked = SLOTS.stream().anyMatch(s -> !fashionManager.isSlotLocked(s));
-		boolean anyColorUnlocked = COLOR_GLYPHS.keySet().stream().anyMatch(c -> !fashionManager.isColorLocked(c));
-		randomizeButton.setEnabled(anySlotUnlocked || anyColorUnlocked || !fashionManager.isIconLocked());
+		filtersLabel.setToolTipText("Open filters");
+		filtersLabel.addMouseListener(PanelUtil.hoverCursor(filtersLabel));
+		filtersLabel.addMouseListener(new MouseAdapter()
+		{
+			@Override
+			public void mouseClicked(MouseEvent e)
+			{
+				onShowFilters.run();
+			}
+
+			@Override
+			public void mouseEntered(MouseEvent e)
+			{
+				filtersLabel.setForeground(Color.WHITE);
+			}
+
+			@Override
+			public void mouseExited(MouseEvent e)
+			{
+				filtersLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+			}
+		});
+	}
+
+	private void refreshLockControls()
+	{
+		long slotLocks = SLOTS.stream().filter(fashionManager::isSlotLocked).count() +
+			(fashionManager.isIconLocked() ? 1 : 0);
+		long colorLocks = COLOR_GLYPHS.keySet().stream().filter(fashionManager::isColorLocked).count();
+		long lockCount = slotLocks + colorLocks;
+		// the jaw icon counts as a slot
+		boolean allLocked = slotLocks == SLOTS.size() + 1 && colorLocks == COLOR_GLYPHS.size();
+		randomizeButton.setEnabled(!allLocked);
+		unlockSlotsButton.setEnabled(slotLocks > 0);
+		unlockColorsButton.setEnabled(colorLocks > 0);
+		locksToggle.setText(lockCount == 0 ? "Locks" : lockCount + (lockCount == 1 ? " lock" : " locks"));
 	}
 
 	private BufferedImage colorImage(ColorType type)
@@ -174,11 +238,36 @@ public class RandomizerPanel extends JPanel
 		return ImageUtil.resizeImage(PanelUtil.image(name), ICON_SIZE, ICON_SIZE);
 	}
 
-	private void addRow(JComponent component, int top)
+	// stacks rows in a GridBagLayout panel, each filling the width
+	private static void addRow(JPanel panel, JComponent component, int top)
 	{
+		GridBagConstraints constraints = new GridBagConstraints();
+		constraints.fill = GridBagConstraints.HORIZONTAL;
+		constraints.weightx = 1;
+		constraints.gridx = 0;
+		constraints.gridy = panel.getComponentCount();
 		constraints.insets = new Insets(top, 0, 0, 0);
-		content.add(component, constraints);
-		constraints.gridy++;
+		panel.add(component, constraints);
+	}
+
+	// fills any empty cells in the grid's last row so the component lines up on the right
+	private static void addToLastColumn(JPanel grid, JComponent component)
+	{
+		while (grid.getComponentCount() % COLUMNS != COLUMNS - 1)
+		{
+			grid.add(Box.createGlue());
+		}
+		grid.add(component);
+	}
+
+	private static JButton createUnlockButton(String tooltip)
+	{
+		JButton button = new JButton(PanelUtil.icon("x"));
+		button.setToolTipText(tooltip);
+		button.setFocusPainted(false);
+		button.setMargin(new Insets(2, 2, 2, 2));
+		button.addMouseListener(PanelUtil.hoverCursor(button));
+		return button;
 	}
 
 	private static JPanel createGrid()

@@ -101,9 +101,19 @@ public class Locks
 
 	public void clear()
 	{
-		new HashSet<>(slots).forEach(k -> set(k, false));
-		new HashSet<>(colors).forEach(c -> set(c, false));
+		clearSlots();
+		clearColors();
 		setIcon(false);
+	}
+
+	public void clearSlots()
+	{
+		new HashSet<>(slots).forEach(k -> set(k, false));
+	}
+
+	public void clearColors()
+	{
+		new HashSet<>(colors).forEach(c -> set(c, false));
 	}
 
 	public boolean isAllowed(KitType slot, @Nullable SlotInfo info)

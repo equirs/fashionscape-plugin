@@ -6,7 +6,9 @@ import eq.uirs.fashionscape.core.filter.ItemFilters;
 import eq.uirs.fashionscape.core.filter.Membership;
 import eq.uirs.fashionscape.core.filter.TriState;
 import eq.uirs.fashionscape.core.filter.ValueSource;
+import eq.uirs.fashionscape.panel.ExpandedSections;
 import eq.uirs.fashionscape.panel.PanelUtil;
+import eq.uirs.fashionscape.panel.SectionToggle;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridBagConstraints;
@@ -25,8 +27,6 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JToggleButton;
-import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import lombok.Getter;
 import net.runelite.api.kit.KitType;
@@ -39,11 +39,13 @@ import net.runelite.client.util.Text;
 class FilterPanel extends JPanel
 {
 	private static final Color BACKGROUND = ColorScheme.DARKER_GRAY_HOVER_COLOR;
+	private static final String KEY_SLOTS_EXPANDED = "searchSlotsExpanded";
+	private static final String KEY_FILTERS_EXPANDED = "searchFiltersExpanded";
 
 	@Getter
-	private final JToggleButton slotToggle = new JToggleButton();
+	private final SectionToggle slotToggle;
 	@Getter
-	private final JToggleButton filtersToggle = new JToggleButton();
+	private final SectionToggle filtersToggle;
 	private final JPanel slotSection = createSection(new BorderLayout());
 	private final JPanel filterSection = createSection(new BorderLayout(0, 10));
 	private final SlotTabs slotTabs;
@@ -62,7 +64,7 @@ class FilterPanel extends JPanel
 	// true while controls are updated programmatically, so listeners don't report changes
 	private boolean syncing;
 
-	FilterPanel(FashionManager fashionManager, FilterSections sections, ItemFilters initialFilters,
+	FilterPanel(FashionManager fashionManager, ExpandedSections sections, ItemFilters initialFilters,
 				Consumer<KitType> onSlotChange, Consumer<ItemFilters> onFiltersChange)
 	{
 		this.filters = initialFilters;
@@ -87,8 +89,15 @@ class FilterPanel extends JPanel
 		filterSection.add(rows, BorderLayout.CENTER);
 		filterSection.add(createResetButton(), BorderLayout.SOUTH);
 
-		setUpToggle(slotToggle, sections.isSlotsExpanded(), sections::setSlotsExpanded);
-		setUpToggle(filtersToggle, sections.isFiltersExpanded(), sections::setFiltersExpanded);
+		// the slots section starts open. slots used to be always visible
+		slotToggle = new SectionToggle("slots", sections.isExpanded(KEY_SLOTS_EXPANDED, true), expanded -> {
+			sections.setExpanded(KEY_SLOTS_EXPANDED, expanded);
+			refreshExpanded();
+		});
+		filtersToggle = new SectionToggle("filters", sections.isExpanded(KEY_FILTERS_EXPANDED, false), expanded -> {
+			sections.setExpanded(KEY_FILTERS_EXPANDED, expanded);
+			refreshExpanded();
+		});
 		refreshExpanded();
 
 		sync(initialFilters);
@@ -103,6 +112,15 @@ class FilterPanel extends JPanel
 	void onLockChanged(LockChanged e)
 	{
 		slotTabs.onLockChanged(e);
+	}
+
+	void expandFilters()
+	{
+		if (!filtersToggle.isSelected())
+		{
+			// runs the toggle's listener, which saves and shows the section
+			filtersToggle.doClick();
+		}
 	}
 
 	// leaves the slot as is
@@ -206,32 +224,11 @@ class FilterPanel extends JPanel
 		onSlotChange.accept(newSlot);
 	}
 
-	private void setUpToggle(JToggleButton toggle, boolean expanded, Consumer<Boolean> saveExpanded)
-	{
-		toggle.setSelected(expanded);
-		toggle.setFocusPainted(false);
-		toggle.setHorizontalTextPosition(SwingConstants.LEADING);
-		toggle.addMouseListener(PanelUtil.hoverCursor(toggle));
-		toggle.addActionListener(e -> {
-			saveExpanded.accept(toggle.isSelected());
-			refreshExpanded();
-		});
-	}
-
 	private void refreshExpanded()
 	{
 		slotSection.setVisible(slotToggle.isSelected());
 		filterSection.setVisible(filtersToggle.isSelected());
 		setVisible(slotToggle.isSelected() || filtersToggle.isSelected());
-		refreshToggleIcon(slotToggle, "slots");
-		refreshToggleIcon(filtersToggle, "filters");
-	}
-
-	private static void refreshToggleIcon(JToggleButton toggle, String sectionName)
-	{
-		boolean expanded = toggle.isSelected();
-		toggle.setIcon(PanelUtil.icon(expanded ? "up" : "down"));
-		toggle.setToolTipText((expanded ? "Hide " : "Show ") + sectionName);
 	}
 
 	private void refreshToggleText()

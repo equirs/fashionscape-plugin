@@ -1,0 +1,12 @@
+package eq.uirs.fashionscape.core.event;
+
+import eq.uirs.fashionscape.core.filter.ItemFilters;
+import lombok.EqualsAndHashCode;
+import lombok.Value;
+
+@EqualsAndHashCode(callSuper = false)
+@Value
+public class FiltersChanged
+{
+	ItemFilters filters;
+}

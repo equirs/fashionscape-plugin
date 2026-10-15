@@ -183,6 +183,18 @@ public class FashionManager
 		locks.toggleIcon();
 	}
 
+	// also unlocks the jaw icon
+	public void unlockAllSlots()
+	{
+		locks.clearSlots();
+		locks.setIcon(false);
+	}
+
+	public void unlockAllColors()
+	{
+		locks.clearColors();
+	}
+
 	public void shuffle()
 	{
 		history.append(randomizer.shuffle());

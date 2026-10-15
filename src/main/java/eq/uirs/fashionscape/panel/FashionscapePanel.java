@@ -4,6 +4,7 @@ import eq.uirs.fashionscape.core.FashionManager;
 import eq.uirs.fashionscape.core.event.ActiveLoadoutsChanged;
 import eq.uirs.fashionscape.core.event.ColorChanged;
 import eq.uirs.fashionscape.core.event.ColorLockChanged;
+import eq.uirs.fashionscape.core.event.FiltersChanged;
 import eq.uirs.fashionscape.core.event.HistoryChanged;
 import eq.uirs.fashionscape.core.event.IconChanged;
 import eq.uirs.fashionscape.core.event.IconLockChanged;
@@ -12,6 +13,7 @@ import eq.uirs.fashionscape.core.event.KitChanged;
 import eq.uirs.fashionscape.core.event.KnownKitChanged;
 import eq.uirs.fashionscape.core.event.LoadoutsChanged;
 import eq.uirs.fashionscape.core.event.LockChanged;
+import eq.uirs.fashionscape.core.filter.FilterStore;
 import eq.uirs.fashionscape.panel.loadout.LoadoutsPanel;
 import eq.uirs.fashionscape.panel.randomizer.RandomizerPanel;
 import eq.uirs.fashionscape.panel.search.SearchPanel;
@@ -92,8 +94,8 @@ public class FashionscapePanel extends PluginPanel
 
 	@Inject
 	public FashionscapePanel(SearchPanel searchPanel, KitsPanel kitsPanel, DebugAnimationsPanel animsPanel,
-							 LoadoutsPanel loadoutsPanel, FashionManager fashionManager,
-							 ItemManager itemManager, ClientThread clientThread,
+							 LoadoutsPanel loadoutsPanel, FashionManager fashionManager, FilterStore filterStore,
+							 ExpandedSections expandedSections, ItemManager itemManager, ClientThread clientThread,
 							 RemoteDataHandler remote, @Named("developerMode") boolean developerMode)
 	{
 		super(false);
@@ -128,10 +130,9 @@ public class FashionscapePanel extends PluginPanel
 		this.loadoutsPanel = loadoutsPanel;
 		loadoutsPanel.setOnClose(this::closeLoadouts);
 		loadoutsPanel.setCanSave(hasVirtuals());
-		randomizerPanel = new RandomizerPanel(fashionManager, () -> clientThread.invokeLater(() -> {
-			fashionManager.shuffle();
-			onLookChanged();
-		}));
+		randomizerPanel = new RandomizerPanel(fashionManager, expandedSections, this::onRandomize,
+			this::showSearchFilters);
+		randomizerPanel.setFilterCount(filterStore.get().activeCount());
 		randomizerPanel.setVisible(false);
 
 		MaterialTab itemsTab = new MaterialTab("Items", tabGroup, itemsPanel);
@@ -211,6 +212,13 @@ public class FashionscapePanel extends PluginPanel
 	{
 		randomizerPanel.onColorLockChanged(e);
 		kitsPanel.onColorLockChanged(e);
+	}
+
+	@Subscribe
+	public void onFiltersChanged(FiltersChanged e)
+	{
+		int count = e.getFilters().activeCount();
+		SwingUtilities.invokeLater(() -> randomizerPanel.setFilterCount(count));
 	}
 
 	@Subscribe
@@ -390,6 +398,20 @@ public class FashionscapePanel extends PluginPanel
 		buttonContainer.add(clear, c);
 
 		return buttonContainer;
+	}
+
+	private void showSearchFilters()
+	{
+		tabGroup.select(searchTab);
+		searchPanel.showFilters();
+	}
+
+	private void onRandomize()
+	{
+		clientThread.invokeLater(() -> {
+			fashionManager.shuffle();
+			onLookChanged();
+		});
 	}
 
 	private void openRandomizer()

@@ -6,6 +6,7 @@ import eq.uirs.fashionscape.core.FashionManager;
 import eq.uirs.fashionscape.core.event.LockChanged;
 import eq.uirs.fashionscape.core.filter.FilterStore;
 import eq.uirs.fashionscape.core.filter.ItemFilters;
+import eq.uirs.fashionscape.panel.ExpandedSections;
 import eq.uirs.fashionscape.panel.PanelUtil;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
@@ -97,7 +98,7 @@ public class SearchPanel extends JPanel
 	@Inject
 	public SearchPanel(FashionManager fashionManager, ClientThread clientThread, ItemManager itemManager,
 					   ScheduledExecutorService executor, ItemSearch itemSearch, FilterStore filterStore,
-					   FilterSections filterSections, FashionscapeConfig config,
+					   ExpandedSections expandedSections, FashionscapeConfig config,
 					   @Named("developerMode") boolean developerMode)
 	{
 		this.fashionManager = fashionManager;
@@ -140,7 +141,7 @@ public class SearchPanel extends JPanel
 		cardLayout.show(centerPanel, ERROR_PANEL);
 
 		// selects the "all" slot initially, which runs the first search
-		filterPanel = new FilterPanel(fashionManager, filterSections, filterStore.get(), this::onSlotChanged,
+		filterPanel = new FilterPanel(fashionManager, expandedSections, filterStore.get(), this::onSlotChanged,
 			this::onFiltersChanged);
 		infoWrapper.add(createResetFiltersRow(), BorderLayout.CENTER);
 
@@ -259,6 +260,11 @@ public class SearchPanel extends JPanel
 	public void chooseSlot(KitType slot)
 	{
 		filterPanel.selectSlot(slot);
+	}
+
+	public void showFilters()
+	{
+		filterPanel.expandFilters();
 	}
 
 	public void clearSearch()

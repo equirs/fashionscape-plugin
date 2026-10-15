@@ -1,12 +1,14 @@
 package eq.uirs.fashionscape.core.filter;
 
 import eq.uirs.fashionscape.FashionscapeConfig;
+import eq.uirs.fashionscape.core.event.FiltersChanged;
 import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.eventbus.EventBus;
 
 /**
  * Holds the item filters that search and the randomizer share,
@@ -27,6 +29,7 @@ public class FilterStore
 	private static final String KEY_LEGACY_EXCLUDE_MEMBERS = "excludeMembersItems";
 
 	private final ConfigManager configManager;
+	private final EventBus eventBus;
 
 	// loaded on first use
 	@Nullable
@@ -45,6 +48,7 @@ public class FilterStore
 	{
 		filters = newFilters;
 		save(newFilters);
+		eventBus.post(new FiltersChanged(newFilters));
 	}
 
 	private ItemFilters load()
