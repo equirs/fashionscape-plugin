@@ -152,6 +152,12 @@ public class RandomizerPanel extends JPanel
 		clientThread.invokeLater(this::refreshItemIcons);
 	}
 
+	// false while everything is locked
+	public boolean canRandomize()
+	{
+		return randomizeButton.isEnabled();
+	}
+
 	// hidden while no filters are active
 	public void setFilterCount(int count)
 	{

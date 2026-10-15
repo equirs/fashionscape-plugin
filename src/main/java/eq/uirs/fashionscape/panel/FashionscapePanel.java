@@ -24,6 +24,8 @@ import java.awt.CardLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import javax.inject.Inject;
 import javax.inject.Named;
 import javax.swing.JButton;
@@ -338,6 +340,17 @@ public class FashionscapePanel extends PluginPanel
 
 		randomizerButton = new JToggleButton(PanelUtil.icon("shuffle"));
 		randomizerButton.setToolTipText("Randomizer");
+		randomizerButton.addMouseListener(new MouseAdapter()
+		{
+			@Override
+			public void mouseReleased(MouseEvent e)
+			{
+				if (SwingUtilities.isRightMouseButton(e) && randomizerPanel.canRandomize())
+				{
+					onRandomize();
+				}
+			}
+		});
 		// the click has already toggled the selection
 		randomizerButton.addActionListener(e -> {
 			if (randomizerButton.isSelected())

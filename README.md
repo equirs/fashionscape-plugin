@@ -41,7 +41,8 @@ The panel has a row of button controls, and below it, three tabs: items, base, a
 The buttons are, in order from left to right:
 
 * Undo and redo last action (these are only enabled if you can perform them)
-* A randomizer button, which opens the randomizer panel under the buttons (see "Randomizer" below).
+* A randomizer button, which opens the randomizer panel under the buttons (see "Randomizer" below). Right-click it to
+  randomize without opening the panel.
 * A loadouts button, which opens your saved loadouts over the tabs (see "Loadouts" below). It stays
   highlighted while the view is open.
 * Clear button, which undoes everything you're wearing with the plugin.
