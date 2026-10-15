@@ -8,6 +8,7 @@ import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import javax.annotation.Nullable;
 import javax.swing.ImageIcon;
 import javax.swing.JToggleButton;
 import net.runelite.client.util.ImageUtil;
@@ -22,10 +23,14 @@ class LockToggle extends JToggleButton
 		LOCK_SIZE, LOCK_SIZE, true);
 	private static final Color LOCK_BACKING = new Color(20, 20, 20, 230);
 	private static final int LOCK_PADDING = 2;
-	private static final float LOCKED_ICON_ALPHA = 0.5f;
+	// item icons get hard to make out below this
+	private static final float LOCKED_ICON_ALPHA = 0.7f;
 
 	private final String name;
 	private BufferedImage image;
+	// what the toggle currently shows (e.g. an item name), added to the tooltip
+	@Nullable
+	private String detail;
 
 	// the click toggles the selection before onToggle runs; setLocked then shows the real lock state
 	LockToggle(BufferedImage image, String name, Runnable onToggle)
@@ -33,7 +38,7 @@ class LockToggle extends JToggleButton
 		this.image = image;
 		this.name = name;
 		setFocusPainted(false);
-		setMargin(new Insets(2, 2, 2, 2));
+		setMargin(new Insets(1, 1, 1, 1));
 		addMouseListener(PanelUtil.hoverCursor(this));
 		addActionListener(e -> onToggle.run());
 	}
@@ -42,12 +47,14 @@ class LockToggle extends JToggleButton
 	{
 		setSelected(locked);
 		setIcon(new ImageIcon(locked ? dimmed(image) : image));
-		setToolTipText((locked ? "Unlock " : "Lock ") + name);
+		String suffix = detail != null ? " (" + detail + ")" : "";
+		setToolTipText((locked ? "Unlock " : "Lock ") + name + suffix);
 	}
 
-	void setImage(BufferedImage image)
+	void setImage(BufferedImage image, @Nullable String detail)
 	{
 		this.image = image;
+		this.detail = detail;
 		setLocked(isSelected());
 	}
 

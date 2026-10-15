@@ -128,8 +128,8 @@ public class FashionscapePanel extends PluginPanel
 		this.loadoutsPanel = loadoutsPanel;
 		loadoutsPanel.setOnClose(this::closeLoadouts);
 		loadoutsPanel.setCanSave(hasVirtuals());
-		randomizerPanel = new RandomizerPanel(fashionManager, expandedSections, this::onRandomize,
-			this::showSearchFilters);
+		randomizerPanel = new RandomizerPanel(fashionManager, itemManager, clientThread, expandedSections,
+			this::onRandomize, this::showSearchFilters);
 		randomizerPanel.setFilterCount(filterStore.get().activeCount());
 		randomizerPanel.setVisible(false);
 
@@ -221,6 +221,7 @@ public class FashionscapePanel extends PluginPanel
 		refreshButtonsEnabled();
 		itemsPanel.onItemChanged(e);
 		kitsPanel.onItemChanged(e);
+		randomizerPanel.onItemChanged(e);
 	}
 
 	@Subscribe
@@ -243,6 +244,7 @@ public class FashionscapePanel extends PluginPanel
 	{
 		refreshButtonsEnabled();
 		kitsPanel.onIconChanged(e);
+		randomizerPanel.onIconChanged(e);
 	}
 
 	@Subscribe
