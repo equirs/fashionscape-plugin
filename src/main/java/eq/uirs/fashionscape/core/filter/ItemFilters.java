@@ -1,5 +1,6 @@
 package eq.uirs.fashionscape.core.filter;
 
+import java.util.function.Supplier;
 import javax.annotation.Nullable;
 import lombok.Value;
 import lombok.With;
@@ -30,6 +31,14 @@ public class ItemFilters
 			tradeable.matches(item.isTradeable()) &&
 			combatStats.matches(item.isCombatStats()) &&
 			matchesValue(item);
+	}
+
+	/**
+	 * Only gets the item properties when a filter is active, since building them looks up stats and prices
+	 */
+	public boolean matches(Supplier<ItemProperties> item)
+	{
+		return activeCount() == 0 || matches(item.get());
 	}
 
 	public int activeCount()

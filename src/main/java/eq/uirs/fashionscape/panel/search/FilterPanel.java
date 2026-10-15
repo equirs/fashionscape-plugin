@@ -62,7 +62,7 @@ class FilterPanel extends JPanel
 	// true while controls are updated programmatically, so listeners don't report changes
 	private boolean syncing;
 
-	FilterPanel(FashionManager fashionManager, FilterStore filterStore, ItemFilters initialFilters,
+	FilterPanel(FashionManager fashionManager, FilterSections sections, ItemFilters initialFilters,
 				Consumer<KitType> onSlotChange, Consumer<ItemFilters> onFiltersChange)
 	{
 		this.filters = initialFilters;
@@ -87,8 +87,8 @@ class FilterPanel extends JPanel
 		filterSection.add(rows, BorderLayout.CENTER);
 		filterSection.add(createResetButton(), BorderLayout.SOUTH);
 
-		setUpToggle(slotToggle, filterStore.isSlotsExpanded(), filterStore::setSlotsExpanded);
-		setUpToggle(filtersToggle, filterStore.isFiltersExpanded(), filterStore::setFiltersExpanded);
+		setUpToggle(slotToggle, sections.isSlotsExpanded(), sections::setSlotsExpanded);
+		setUpToggle(filtersToggle, sections.isFiltersExpanded(), sections::setFiltersExpanded);
 		refreshExpanded();
 
 		sync(initialFilters);

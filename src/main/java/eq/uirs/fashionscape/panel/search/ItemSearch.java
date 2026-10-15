@@ -80,7 +80,13 @@ class ItemSearch
 				continue;
 			}
 			KitType itemSlot = ItemSlotUtil.getSlot(i, itemManager);
-			if (itemSlot != null && (idMatch || (matchesSlot(slot, itemSlot) && matchesFilters(filters, item))))
+			if (itemSlot == null)
+			{
+				continue;
+			}
+			boolean filterMatch = matchesSlot(slot, itemSlot) &&
+				filters.matches(() -> ItemProperties.of(item, itemManager));
+			if (idMatch || filterMatch)
 			{
 				results.add(new SearchResult(item, itemSlot, null, null));
 			}
@@ -161,12 +167,6 @@ class ItemSearch
 	{
 		// "any slot" still leaves out slots the panel can't show (e.g. ammo)
 		return slot == null ? VALID_SLOTS.contains(itemSlot) : slot == itemSlot;
-	}
-
-	private boolean matchesFilters(ItemFilters filters, ItemComposition item)
-	{
-		// skips the stat and price lookups when nothing is filtered
-		return filters.activeCount() == 0 || filters.matches(ItemProperties.of(item, itemManager));
 	}
 
 	private void addNothingResult(List<SearchResult> results, String query, @Nullable KitType slot)

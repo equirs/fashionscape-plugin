@@ -4,6 +4,7 @@ import com.google.common.base.Strings;
 import eq.uirs.fashionscape.FashionscapeConfig;
 import eq.uirs.fashionscape.core.FashionManager;
 import eq.uirs.fashionscape.core.event.LockChanged;
+import eq.uirs.fashionscape.core.filter.FilterStore;
 import eq.uirs.fashionscape.core.filter.ItemFilters;
 import eq.uirs.fashionscape.panel.PanelUtil;
 import java.awt.BorderLayout;
@@ -90,14 +91,14 @@ public class SearchPanel extends JPanel
 	// set on the EDT, read by searches on the client thread. null -> any slot
 	@Nullable
 	private volatile KitType slot = null;
-	private volatile ItemFilters filters;
 	private SortBy sort;
 	private boolean sortInverted;
 
 	@Inject
 	public SearchPanel(FashionManager fashionManager, ClientThread clientThread, ItemManager itemManager,
 					   ScheduledExecutorService executor, ItemSearch itemSearch, FilterStore filterStore,
-					   FashionscapeConfig config, @Named("developerMode") boolean developerMode)
+					   FilterSections filterSections, FashionscapeConfig config,
+					   @Named("developerMode") boolean developerMode)
 	{
 		this.fashionManager = fashionManager;
 		this.itemManager = itemManager;
@@ -105,7 +106,6 @@ public class SearchPanel extends JPanel
 		this.executor = executor;
 		this.itemSearch = itemSearch;
 		this.filterStore = filterStore;
-		this.filters = filterStore.load();
 		this.sort = config.preferredSort();
 
 		setLayout(new BorderLayout());
@@ -140,7 +140,7 @@ public class SearchPanel extends JPanel
 		cardLayout.show(centerPanel, ERROR_PANEL);
 
 		// selects the "all" slot initially, which runs the first search
-		filterPanel = new FilterPanel(fashionManager, filterStore, filters, this::onSlotChanged,
+		filterPanel = new FilterPanel(fashionManager, filterSections, filterStore.get(), this::onSlotChanged,
 			this::onFiltersChanged);
 		infoWrapper.add(createResetFiltersRow(), BorderLayout.CENTER);
 
@@ -281,8 +281,7 @@ public class SearchPanel extends JPanel
 
 	private void onFiltersChanged(ItemFilters newFilters)
 	{
-		filters = newFilters;
-		filterStore.save(newFilters);
+		filterStore.set(newFilters);
 		updateSearchDebounced(true);
 	}
 
@@ -348,7 +347,7 @@ public class SearchPanel extends JPanel
 	{
 		String query = searchBar.getText().toLowerCase();
 		KitType searchSlot = slot;
-		ItemFilters searchFilters = filters;
+		ItemFilters searchFilters = filterStore.get();
 		List<SearchResult> found = itemSearch.find(query, searchSlot, searchFilters);
 		SortBy searchSort = sort;
 		boolean inverted = sortInverted;

@@ -3,6 +3,7 @@ package eq.uirs.fashionscape.core.filter;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 import org.junit.jupiter.api.Test;
 
 public class ItemFiltersTest
@@ -17,6 +18,13 @@ public class ItemFiltersTest
 		assertTrue(ItemFilters.DEFAULT.matches(MEMBERS_WITH_STATS));
 		assertTrue(ItemFilters.DEFAULT.matches(ItemProperties.NOTHING));
 		assertEquals(0, ItemFilters.DEFAULT.activeCount());
+	}
+
+	@Test
+	public void skipsPropertiesWhenNothingIsFiltered()
+	{
+		assertTrue(ItemFilters.DEFAULT.matches(() -> fail("built item properties")));
+		assertFalse(ItemFilters.DEFAULT.withMembership(Membership.F2P).matches(() -> MEMBERS_WITH_STATS));
 	}
 
 	@Test

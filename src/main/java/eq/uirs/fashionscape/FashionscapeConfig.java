@@ -13,7 +13,6 @@ import net.runelite.client.config.Keybind;
 public interface FashionscapeConfig extends Config
 {
 	String GROUP = "fashionscape";
-	String KEY_EXCLUDE_MEMBERS = "excludeMembersItems";
 	String KEY_IMPORT_MENU_ENTRY = "copyMenuEntry";
 	String KEY_REAL_KITS = "realKitIds";
 
@@ -66,18 +65,6 @@ public interface FashionscapeConfig extends Config
 		section = randomizerSettings
 	)
 	default boolean excludeBaseModels()
-	{
-		return false;
-	}
-
-	@ConfigItem(
-		position = 2,
-		keyName = KEY_EXCLUDE_MEMBERS,
-		name = "Exclude members items",
-		description = "Randomizer will only pick free-to-play items if checked",
-		section = randomizerSettings
-	)
-	default boolean excludeMembersItems()
 	{
 		return false;
 	}

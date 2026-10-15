@@ -9,7 +9,6 @@ import eq.uirs.fashionscape.core.loadout.ActiveLoadouts;
 import eq.uirs.fashionscape.core.loadout.LegacyFileMigration;
 import eq.uirs.fashionscape.core.loadout.LoadoutStore;
 import eq.uirs.fashionscape.core.model.ModelInfo;
-import eq.uirs.fashionscape.core.randomizer.Randomizer;
 import eq.uirs.fashionscape.overlay.DebugOverlay;
 import eq.uirs.fashionscape.panel.FashionscapePanel;
 import eq.uirs.fashionscape.remote.RemoteDataHandler;
@@ -76,9 +75,6 @@ public class FashionscapePlugin extends Plugin
 
 	@Inject
 	private FashionManager fashionManager;
-
-	@Inject
-	private Randomizer randomizer;
 
 	@Inject
 	private FashionscapeConfig config;
@@ -247,11 +243,7 @@ public class FashionscapePlugin extends Plugin
 		{
 			return;
 		}
-		if (event.getKey().equals(FashionscapeConfig.KEY_EXCLUDE_MEMBERS))
-		{
-			clientThread.invokeLater(randomizer::repopulateMemo);
-		}
-		else if (event.getKey().equals(FashionscapeConfig.KEY_IMPORT_MENU_ENTRY))
+		if (event.getKey().equals(FashionscapeConfig.KEY_IMPORT_MENU_ENTRY))
 		{
 			refreshMenuEntries();
 		}

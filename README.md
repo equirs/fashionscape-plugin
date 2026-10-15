@@ -154,8 +154,8 @@ The randomizer has a few **"intelligence"** settings. Higher intelligence means 
 that are similar in colour. Lower intelligence settings are computationally faster. "Cursed" attempts to create the most
 mismatched results in terms of colour scoring.
 
-To randomize only free-to-play items, turn on **"exclude members items"** in the randomizer settings. To search only
-free-to-play items, use the membership filter in the search tab.
+The randomizer only picks items that pass the search tab's filters. For example, set the membership filter to f2p to
+randomize only free-to-play items.
 
 ## FAQ
 

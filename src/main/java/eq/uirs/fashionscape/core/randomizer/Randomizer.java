@@ -7,6 +7,9 @@ import eq.uirs.fashionscape.core.Diff;
 import eq.uirs.fashionscape.core.Exclusions;
 import eq.uirs.fashionscape.core.FashionManager;
 import eq.uirs.fashionscape.core.SlotInfo;
+import eq.uirs.fashionscape.core.filter.FilterStore;
+import eq.uirs.fashionscape.core.filter.ItemFilters;
+import eq.uirs.fashionscape.core.filter.ItemProperties;
 import eq.uirs.fashionscape.core.layer.Layers;
 import eq.uirs.fashionscape.core.layer.Locks;
 import eq.uirs.fashionscape.core.model.ModelInfo;
@@ -49,6 +52,7 @@ public class Randomizer
 	private final Client client;
 	private final ItemManager itemManager;
 	private final Exclusions exclusions;
+	private final FilterStore filterStore;
 
 	private final Map<KitType, List<SlotInfo>> slotToItemsMemo = new HashMap<>();
 	private final Random random = new Random();
@@ -108,10 +112,6 @@ public class Randomizer
 	{
 		slotToItemsMemo.clear();
 		Set<Integer> skips = exclusions.getAll();
-		if (config.excludeMembersItems())
-		{
-			skips.addAll(exclusions.getMembers());
-		}
 		for (int i = 0; i < client.getItemCount(); i++)
 		{
 			int canonical = itemManager.canonicalize(i);
@@ -159,6 +159,7 @@ public class Randomizer
 		Collections.shuffle(remainingItemSlots, random);
 		List<SlotInfo> result = new ArrayList<>();
 		RandomizerIntelligence intelligence = config.randomizerIntelligence();
+		ItemFilters filters = filterStore.get();
 		while (!remainingItemSlots.isEmpty())
 		{
 			KitType slot = remainingItemSlots.remove(0);
@@ -168,8 +169,8 @@ public class Randomizer
 				continue;
 			}
 			List<SlotInfo> slotItems = slotToItemsMemo.getOrDefault(slot, new ArrayList<>());
-			Predicate<SlotInfo> fits = fitsOutfit(slot, new HashSet<>(remainingItemSlots));
-			List<SlotInfo> candidates = ListUtil.takeRandomMatches(slotItems, intelligence.getDepth(), fits, random);
+			Predicate<SlotInfo> canPick = canPick(slot, new HashSet<>(remainingItemSlots), filters);
+			List<SlotInfo> candidates = ListUtil.takeRandomMatches(slotItems, intelligence.getDepth(), canPick, random);
 			if (candidates.isEmpty())
 			{
 				continue;
@@ -183,16 +184,22 @@ public class Randomizer
 		return result;
 	}
 
-	// returns a check for items that only hide open slots and don't conflict with locks
-	private Predicate<SlotInfo> fitsOutfit(KitType slot, Set<KitType> openSlots)
+	// returns a check for items that only hide open slots, pass the filters and don't conflict with locks
+	private Predicate<SlotInfo> canPick(KitType slot, Set<KitType> openSlots, ItemFilters filters)
 	{
 		// for an unlocked slot, the lock check only varies by hidden slots while layers stay unchanged
 		Map<Set<KitType>, Boolean> allowedByHidden = new HashMap<>();
 		return item -> {
 			Set<KitType> hidden = item.getHidden();
 			boolean hidesOnlyOpenSlots = openSlots.containsAll(hidden);
-			return hidesOnlyOpenSlots && allowedByHidden.computeIfAbsent(hidden, h -> locks.isAllowed(slot, item));
+			return hidesOnlyOpenSlots && matchesFilters(item.getItemId(), filters) &&
+				allowedByHidden.computeIfAbsent(hidden, h -> locks.isAllowed(slot, item));
 		};
+	}
+
+	private boolean matchesFilters(int itemId, ItemFilters filters)
+	{
+		return filters.matches(() -> ItemProperties.of(itemManager.getItemComposition(itemId), itemManager));
 	}
 
 	private SlotInfo bestColorMatch(List<SlotInfo> candidates, KitType slot, RandomizerIntelligence intelligence)
@@ -247,13 +254,19 @@ public class Randomizer
 	@VisibleForTesting
 	JawIcon findIcon()
 	{
-		// icons are members-only items
-		if (locks.isIcon() || config.excludeBaseModels() || config.excludeMembersItems())
+		if (locks.isIcon() || config.excludeBaseModels())
 		{
 			return null;
 		}
 		JawIcon icon = JawIcon.NOTHING;
-		List<JawIcon> icons = Arrays.asList(JawIcon.values());
+		ItemFilters filters = filterStore.get();
+		List<JawIcon> icons = Arrays.stream(JawIcon.values())
+			.filter(i -> {
+				// "No icon" has no item, so it always passes
+				Integer itemId = JawKit.NO_JAW.getIconItemId(i);
+				return itemId == null || matchesFilters(itemId, filters);
+			})
+			.collect(Collectors.toList());
 		// score colors if intelligence is not minimal
 		RandomizerIntelligence intelligence = config.randomizerIntelligence();
 		if (intelligence != RandomizerIntelligence.NONE && intelligence != RandomizerIntelligence.CURSED)

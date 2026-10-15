@@ -5,7 +5,6 @@ import eq.uirs.fashionscape.core.utils.ItemSlotUtil;
 import eq.uirs.fashionscape.data.MiscData;
 import eq.uirs.fashionscape.data.kit.BootsKit;
 import eq.uirs.fashionscape.remote.RemoteData;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -39,7 +38,6 @@ public class Exclusions
 
 	private final Set<Integer> bad = new HashSet<>();
 	private final Set<Integer> dupes = new HashSet<>();
-	private final Set<Integer> members = new HashSet<>();
 
 	private final Client client;
 	private final ItemManager itemManager;
@@ -92,10 +90,6 @@ public class Exclusions
 				{
 					idleAnimations.queue(itemComposition);
 				}
-				if (itemComposition.isMembers())
-				{
-					members.add(i);
-				}
 				String itemName = itemComposition.getMembersName().toLowerCase();
 				if (miscData.badItemNames.contains(itemName))
 				{
@@ -139,11 +133,6 @@ public class Exclusions
 		Set<Integer> result = new HashSet<>(bad);
 		result.addAll(dupes);
 		return result;
-	}
-
-	public Set<Integer> getMembers()
-	{
-		return Collections.unmodifiableSet(members);
 	}
 
 	private String stripName(String name)
