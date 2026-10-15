@@ -5,6 +5,7 @@ import eq.uirs.fashionscape.core.layer.Layers;
 import eq.uirs.fashionscape.core.layer.Locks;
 import eq.uirs.fashionscape.core.loadout.Loadout;
 import eq.uirs.fashionscape.core.loadout.LoadoutManager;
+import eq.uirs.fashionscape.core.randomizer.ItemPool;
 import eq.uirs.fashionscape.core.randomizer.Randomizer;
 import eq.uirs.fashionscape.data.color.ColorType;
 import eq.uirs.fashionscape.data.kit.JawIcon;
@@ -59,6 +60,7 @@ public class FashionManager
 
 	private final History history;
 	private final Randomizer randomizer;
+	private final ItemPool itemPool;
 	private final Exclusions exclusions;
 	private final ConfigHelper configHelper;
 	private final RemoteDataHandler remote;
@@ -106,7 +108,7 @@ public class FashionManager
 			{
 				return false;
 			}
-			randomizer.repopulateMemo();
+			itemPool.rebuild();
 			configHelper.migrateEquipmentInfo();
 			doPreRefreshCheck();
 			configHelper.loadFromConfig();
@@ -197,6 +199,27 @@ public class FashionManager
 	public void shuffle()
 	{
 		history.append(randomizer.shuffle());
+		refreshPlayer();
+	}
+
+	// call on the client thread
+	public void rerollSlot(KitType slot)
+	{
+		history.append(randomizer.rerollSlot(slot));
+		refreshPlayer();
+	}
+
+	// call on the client thread
+	public void rerollIcon()
+	{
+		history.append(randomizer.rerollIcon());
+		refreshPlayer();
+	}
+
+	// call on the client thread
+	public void rerollColor(ColorType type)
+	{
+		history.append(randomizer.rerollColor(type));
 		refreshPlayer();
 	}
 

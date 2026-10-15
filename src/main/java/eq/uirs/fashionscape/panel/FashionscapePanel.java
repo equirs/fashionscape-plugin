@@ -136,9 +136,9 @@ public class FashionscapePanel extends PluginPanel
 			randomizerSettings, new RandomizerPanel.Actions()
 			{
 				@Override
-				public void randomize()
+				public void changeLook(Runnable change)
 				{
-					onRandomize();
+					FashionscapePanel.this.changeLook(change);
 				}
 
 				@Override
@@ -362,7 +362,7 @@ public class FashionscapePanel extends PluginPanel
 			{
 				if (SwingUtilities.isRightMouseButton(e) && randomizerPanel.canRandomize())
 				{
-					onRandomize();
+					changeLook(fashionManager::shuffle);
 				}
 			}
 		});
@@ -420,10 +420,10 @@ public class FashionscapePanel extends PluginPanel
 		searchPanel.showFilters();
 	}
 
-	private void onRandomize()
+	private void changeLook(Runnable change)
 	{
 		clientThread.invokeLater(() -> {
-			fashionManager.shuffle();
+			change.run();
 			onLookChanged();
 		});
 	}

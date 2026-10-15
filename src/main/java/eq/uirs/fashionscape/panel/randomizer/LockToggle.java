@@ -7,10 +7,13 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import javax.annotation.Nullable;
 import javax.swing.ImageIcon;
 import javax.swing.JToggleButton;
+import javax.swing.SwingUtilities;
 import net.runelite.client.util.ImageUtil;
 
 /**
@@ -33,7 +36,7 @@ class LockToggle extends JToggleButton
 	private String detail;
 
 	// the click toggles the selection before onToggle runs; setLocked then shows the real lock state
-	LockToggle(BufferedImage image, String name, Runnable onToggle)
+	LockToggle(BufferedImage image, String name, Runnable onToggle, Runnable onReroll)
 	{
 		this.image = image;
 		this.name = name;
@@ -41,6 +44,17 @@ class LockToggle extends JToggleButton
 		setMargin(new Insets(1, 1, 1, 1));
 		addMouseListener(PanelUtil.hoverCursor(this));
 		addActionListener(e -> onToggle.run());
+		addMouseListener(new MouseAdapter()
+		{
+			@Override
+			public void mouseReleased(MouseEvent e)
+			{
+				if (SwingUtilities.isRightMouseButton(e))
+				{
+					onReroll.run();
+				}
+			}
+		});
 	}
 
 	void setLocked(boolean locked)

@@ -26,6 +26,7 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import javax.annotation.Nullable;
 import javax.swing.Box;
 import javax.swing.JButton;
@@ -66,8 +67,9 @@ class LocksSection extends JPanel
 	private final JButton unlockSlotsButton = createUnlockButton("Unlock all slots");
 	private final JButton unlockColorsButton = createUnlockButton("Unlock all colours");
 
+	// changeLook runs a change to the outfit on the client thread
 	LocksSection(FashionManager fashionManager, ItemManager itemManager, ClientThread clientThread,
-				 Runnable onLocksChanged)
+				 Consumer<Runnable> changeLook, Runnable onLocksChanged)
 	{
 		this.fashionManager = fashionManager;
 		this.clientThread = clientThread;
@@ -83,12 +85,14 @@ class LocksSection extends JPanel
 			String imageName = slot.name().toLowerCase();
 			BufferedImage glyph = slotImage(imageName);
 			slotGlyphs.put(slot, glyph);
-			LockToggle toggle = new LockToggle(glyph, imageName + " slot", () -> fashionManager.toggleSlotLocked(slot));
+			LockToggle toggle = new LockToggle(glyph, imageName + " slot", () -> fashionManager.toggleSlotLocked(slot),
+				() -> changeLook.accept(() -> fashionManager.rerollSlot(slot)));
 			toggle.setLocked(fashionManager.isSlotLocked(slot));
 			slotToggles.put(slot, toggle);
 			slotGrid.add(toggle);
 		}
-		iconToggle = new LockToggle(iconGlyph, "jaw icon", fashionManager::toggleIconLocked);
+		iconToggle = new LockToggle(iconGlyph, "jaw icon", fashionManager::toggleIconLocked,
+			() -> changeLook.accept(fashionManager::rerollIcon));
 		iconToggle.setLocked(fashionManager.isIconLocked());
 		slotGrid.add(iconToggle);
 		unlockSlotsButton.addActionListener(e -> fashionManager.unlockAllSlots());
@@ -98,7 +102,8 @@ class LocksSection extends JPanel
 		for (ColorType type : COLOR_GLYPHS.keySet())
 		{
 			LockToggle toggle = new LockToggle(COLOR_IMAGE, type.name().toLowerCase() + " colour",
-				() -> fashionManager.toggleColorLocked(type));
+				() -> fashionManager.toggleColorLocked(type),
+				() -> changeLook.accept(() -> fashionManager.rerollColor(type)));
 			toggle.setLocked(fashionManager.isColorLocked(type));
 			colorToggles.put(type, toggle);
 			colorGrid.add(toggle);

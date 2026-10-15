@@ -1,10 +1,7 @@
 package eq.uirs.fashionscape.core.randomizer;
 
-import com.google.common.annotations.VisibleForTesting;
 import eq.uirs.fashionscape.colors.ColorScorer;
 import eq.uirs.fashionscape.core.Diff;
-import eq.uirs.fashionscape.core.Exclusions;
-import eq.uirs.fashionscape.core.FashionManager;
 import eq.uirs.fashionscape.core.SlotInfo;
 import eq.uirs.fashionscape.core.filter.FilterStore;
 import eq.uirs.fashionscape.core.filter.ItemFilters;
@@ -12,7 +9,6 @@ import eq.uirs.fashionscape.core.filter.ItemProperties;
 import eq.uirs.fashionscape.core.layer.Layers;
 import eq.uirs.fashionscape.core.layer.Locks;
 import eq.uirs.fashionscape.core.model.ModelInfo;
-import eq.uirs.fashionscape.core.utils.ItemSlotUtil;
 import eq.uirs.fashionscape.core.utils.KitUtil;
 import eq.uirs.fashionscape.core.utils.ListUtil;
 import eq.uirs.fashionscape.data.color.ColorType;
@@ -23,54 +19,51 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import net.runelite.api.Client;
 import net.runelite.api.kit.KitType;
 import net.runelite.client.game.ItemManager;
 
-@Slf4j
+/**
+ * Randomizes the outfit, or rerolls one slot, the jaw icon or one color. Call on the client thread.
+ */
 @Singleton
 @RequiredArgsConstructor(onConstructor_ = {@Inject})
 public class Randomizer
 {
+	// the chance of trying an icon when not matching on color
+	private static final double ICON_CHANCE = 0.67;
+	// icons only show when they match the outfit this closely
+	private static final double ICON_MIN_SCORE = 0.75;
+
 	private final Layers layers;
 	private final Locks locks;
 	private final ColorScorer colorScorer;
-	private final Client client;
 	private final ItemManager itemManager;
-	private final Exclusions exclusions;
+	private final ItemPool itemPool;
 	private final FilterStore filterStore;
 	private final RandomizerSettings settings;
 
-	private final Map<KitType, List<SlotInfo>> slotToItemsMemo = new HashMap<>();
 	private final Random random = new Random();
 
-	@VisibleForTesting
-	void setRandomSeed(long seed)
-	{
-		random.setSeed(seed);
-	}
-
+	/**
+	 * Randomizes every unlocked part of the outfit, as settings allow
+	 */
 	public Diff shuffle()
 	{
-		if (slotToItemsMemo.isEmpty())
-		{
-			repopulateMemo();
-		}
-
-		RandomizerDepth depth = settings.getDepth();
-		if (depth != RandomizerDepth.NONE)
+		if (settings.getDepth() != RandomizerDepth.NONE)
 		{
 			computeFixedColorScores();
 		}
@@ -86,13 +79,11 @@ public class Randomizer
 		// a kit would replace the item in its slot, so kits keep away from items that aren't being randomized
 		List<SlotInfo> occupiedItems = settings.isItems() ? slottedItems :
 			new ArrayList<>(layers.getVirtualModels().getItems().getAll().values());
-		List<SlotInfo> slottedKits = findKits(occupiedItems);
-		for (SlotInfo kit : slottedKits)
+		for (SlotInfo kit : findKits(occupiedItems))
 		{
 			diff = Diff.merge(layers.set(kit.getSlot(), kit, false), diff);
 		}
 
-		// find the icon that most closely matches on color
 		JawIcon icon = findIcon();
 		if (icon != null)
 		{
@@ -100,38 +91,68 @@ public class Randomizer
 		}
 
 		// lastly, shuffle the player's base model colors
-		Map<ColorType, Colorable> colors = findColors();
-		for (Map.Entry<ColorType, Colorable> entry : colors.entrySet())
+		for (Map.Entry<ColorType, Colorable> entry : findColors().entrySet())
 		{
 			ColorType colorType = entry.getKey();
-			Colorable color = entry.getValue();
-			diff = Diff.merge(layers.setColor(colorType, color.getColorId(colorType), false), diff);
+			diff = Diff.merge(layers.setColor(colorType, entry.getValue().getColorId(colorType), false), diff);
 		}
 		return diff;
 	}
 
-	public void repopulateMemo()
+	/**
+	 * Picks a new item for the slot, or a new base model if no item fits. Unlike a shuffle, ignores the slot's own
+	 * lock.
+	 */
+	public Diff rerollSlot(KitType slot)
 	{
-		slotToItemsMemo.clear();
-		Set<Integer> skips = exclusions.getAll();
-		for (int i = 0; i < client.getItemCount(); i++)
+		prepareRerollScores();
+		// jaw items are icons, which reroll separately
+		SlotInfo pick = settings.isItems() && slot != KitType.JAW ? rerollItem(slot) : null;
+		if (pick == null && settings.isBaseModels())
 		{
-			int canonical = itemManager.canonicalize(i);
-			// can skip banknote/placeholder items since the canonical version will come up eventually
-			if (i != canonical || skips.contains(canonical))
-			{
-				continue;
-			}
-			KitType slot = ItemSlotUtil.getSlot(i, itemManager);
-			if (slot != null)
-			{
-				slotToItemsMemo.computeIfAbsent(slot, s -> new ArrayList<>())
-					.add(SlotInfo.lookUp(i + FashionManager.ITEM_OFFSET, slot));
-			}
+			pick = rerollKit(slot);
 		}
+		return pick != null ? layers.set(slot, pick, false) : Diff.empty();
 	}
 
-	// scores against the parts of the outfit that won't change: locked slots and those not being randomized
+	// ignores the icon lock
+	public Diff rerollIcon()
+	{
+		if (!settings.isBaseModels())
+		{
+			return Diff.empty();
+		}
+		prepareRerollScores();
+		JawIcon current = layers.getVirtualModels().getIcon();
+		List<JawIcon> icons = iconCandidates();
+		icons.remove(current != null ? current : JawIcon.NOTHING);
+		if (icons.isEmpty())
+		{
+			return Diff.empty();
+		}
+		RandomizerDepth depth = settings.getDepth();
+		// CURSED picks the worst match instead
+		int multiplier = depth == RandomizerDepth.CURSED ? -1 : 1;
+		JawIcon pick = depth == RandomizerDepth.NONE ? randomOf(icons) : icons.stream()
+			.max(Comparator.comparingDouble(i -> multiplier * iconScore(i)))
+			.orElse(icons.get(0));
+		return layers.setIcon(pick, false);
+	}
+
+	// ignores the color's lock
+	public Diff rerollColor(ColorType type)
+	{
+		if (!settings.isColors())
+		{
+			return Diff.empty();
+		}
+		prepareRerollScores();
+		Integer currentId = layers.getVirtualModels().getColors().get(type);
+		Colorable pick = pickColor(type, currentId);
+		return pick != null ? layers.setColor(type, pick.getColorId(type), false) : Diff.empty();
+	}
+
+	// shuffles score against the parts of the outfit that won't change: locked ones and those not being randomized
 	private void computeFixedColorScores()
 	{
 		ModelInfo info = layers.getVirtualModels();
@@ -154,16 +175,22 @@ public class Randomizer
 		colorScorer.setPlayerInfo(fixedItems, fixedColors);
 	}
 
-	@VisibleForTesting
-	List<SlotInfo> findItems()
+	// rerolls score against everything else in the outfit
+	private void prepareRerollScores()
+	{
+		if (settings.getDepth() != RandomizerDepth.NONE)
+		{
+			colorScorer.updatePlayerInfo();
+		}
+	}
+
+	private List<SlotInfo> findItems()
 	{
 		List<KitType> remainingItemSlots = Arrays.stream(KitType.values())
 			.filter(s -> !locks.contains(s))
 			.collect(Collectors.toList());
 		Collections.shuffle(remainingItemSlots, random);
 		List<SlotInfo> result = new ArrayList<>();
-		RandomizerDepth depth = settings.getDepth();
-		ItemFilters filters = activeFilters();
 		while (!remainingItemSlots.isEmpty())
 		{
 			KitType slot = remainingItemSlots.remove(0);
@@ -172,14 +199,12 @@ public class Randomizer
 			{
 				continue;
 			}
-			List<SlotInfo> slotItems = slotToItemsMemo.getOrDefault(slot, new ArrayList<>());
-			Predicate<SlotInfo> canPick = canPick(slot, new HashSet<>(remainingItemSlots), filters);
-			List<SlotInfo> candidates = ListUtil.takeRandomMatches(slotItems, depth.getCandidates(), canPick, random);
-			if (candidates.isEmpty())
+			// items can only hide slots that are still open
+			SlotInfo bestMatch = pickItem(slot, itemCheck(slot, new HashSet<>(remainingItemSlots)));
+			if (bestMatch == null)
 			{
 				continue;
 			}
-			SlotInfo bestMatch = bestColorMatch(candidates, slot, depth);
 			result.add(bestMatch);
 			// also remove slots that the match hides
 			bestMatch.getHidden().forEach(remainingItemSlots::remove);
@@ -188,31 +213,49 @@ public class Randomizer
 		return result;
 	}
 
-	// returns a check for items that only hide open slots, pass the filters and don't conflict with locks
-	private Predicate<SlotInfo> canPick(KitType slot, Set<KitType> openSlots, ItemFilters filters)
+	// the item may hide any slot that isn't locked
+	@Nullable
+	private SlotInfo rerollItem(KitType slot)
 	{
-		// for an unlocked slot, the lock check only varies by hidden slots while layers stay unchanged
+		SlotInfo current = layers.getVirtualModels().getItems().get(slot);
+		Predicate<SlotInfo> check = itemCheck(slot, EnumSet.allOf(KitType.class))
+			.and(item -> !item.equals(current));
+		return pickItem(slot, check);
+	}
+
+	// returns a check for items that only hide open slots, pass the filters and don't conflict with other locks
+	private Predicate<SlotInfo> itemCheck(KitType slot, Set<KitType> openSlots)
+	{
+		ItemFilters filters = activeFilters();
+		// the lock check only varies by hidden slots while layers stay unchanged
 		Map<Set<KitType>, Boolean> allowedByHidden = new HashMap<>();
 		return item -> {
 			Set<KitType> hidden = item.getHidden();
 			boolean hidesOnlyOpenSlots = openSlots.containsAll(hidden);
 			return hidesOnlyOpenSlots && matchesFilters(item.getItemId(), filters) &&
-				allowedByHidden.computeIfAbsent(hidden, h -> locks.isAllowed(slot, item));
+				allowedByHidden.computeIfAbsent(hidden, h -> fitsOtherLocks(slot, item));
 		};
 	}
 
-	private ItemFilters activeFilters()
+	// ignores the slot's own lock, which shuffles never pick for and rerolls override
+	private boolean fitsOtherLocks(KitType slot, SlotInfo info)
 	{
-		return settings.isUseFilters() ? filterStore.get() : ItemFilters.DEFAULT;
+		Set<KitType> conflicts = locks.conflictingSlots(slot, info);
+		conflicts.remove(slot);
+		return conflicts.isEmpty();
 	}
 
-	private boolean matchesFilters(int itemId, ItemFilters filters)
+	// compares a random sample of items, sized by depth. Returns null if no item passes the check
+	@Nullable
+	private SlotInfo pickItem(KitType slot, Predicate<SlotInfo> check)
 	{
-		return filters.matches(() -> ItemProperties.of(itemManager.getItemComposition(itemId), itemManager));
-	}
-
-	private SlotInfo bestColorMatch(List<SlotInfo> candidates, KitType slot, RandomizerDepth depth)
-	{
+		RandomizerDepth depth = settings.getDepth();
+		List<SlotInfo> candidates = ListUtil.takeRandomMatches(itemPool.inSlot(slot), depth.getCandidates(), check,
+			random);
+		if (candidates.isEmpty())
+		{
+			return null;
+		}
 		// CURSED picks the worst match instead
 		int multiplier = depth == RandomizerDepth.CURSED ? -1 : 1;
 		SlotInfo best = candidates.get(0);
@@ -229,118 +272,162 @@ public class Randomizer
 		return best;
 	}
 
-	@VisibleForTesting
-	List<SlotInfo> findKits(List<SlotInfo> existingItems)
+	private List<SlotInfo> findKits(List<SlotInfo> existingItems)
 	{
 		List<SlotInfo> result = new ArrayList<>();
 		Integer gender = layers.getGender();
-		if (gender != null && settings.isBaseModels())
+		if (gender == null || !settings.isBaseModels())
 		{
-			// check locks and items from last step to ensure kit model can be shown
-			List<KitType> remainingKitSlots = Arrays.stream(KitType.values())
-				// kit id doesn't matter, just need to check if kit is allowed for current locks
-				.filter(slot -> locks.isAllowed(slot, SlotInfo.kit(0, slot)) &&
-					existingItems.stream().noneMatch(item -> item.getSlot() == slot || item.hides(slot)))
-				.collect(Collectors.toList());
-			Collections.shuffle(remainingKitSlots, random);
-			while (!remainingKitSlots.isEmpty())
+			return result;
+		}
+		for (KitType slot : KitType.values())
+		{
+			// kit id doesn't matter, just need to check if kit is allowed for current locks
+			boolean allowed = locks.isAllowed(slot, SlotInfo.kit(0, slot));
+			boolean shown = existingItems.stream().noneMatch(item -> item.getSlot() == slot || item.hides(slot));
+			List<SlotInfo> candidates = kitCandidates(slot, gender);
+			if (allowed && shown && !candidates.isEmpty())
 			{
-				KitType slot = remainingKitSlots.remove(0);
-				// only consider kits applicable to current gender
-				List<SlotInfo> candidates = KitUtil.KIT_TYPE_TO_KITS.getOrDefault(slot, new ArrayList<>()).stream()
-					.filter(k -> !k.isHidden() && k.getKitId(gender) != null && k != JawKit.NO_JAW)
-					.map(k -> SlotInfo.kit(k, gender))
-					.collect(Collectors.toList());
-				if (!candidates.isEmpty())
-				{
-					result.add(candidates.get(random.nextInt(candidates.size())));
-				}
+				result.add(randomOf(candidates));
 			}
 		}
 		return result;
 	}
 
-	@VisibleForTesting
-	JawIcon findIcon()
+	@Nullable
+	private SlotInfo rerollKit(KitType slot)
+	{
+		Integer gender = layers.getGender();
+		// kit id doesn't matter, just need to check the other locks
+		if (gender == null || !fitsOtherLocks(slot, SlotInfo.kit(0, slot)))
+		{
+			return null;
+		}
+		Integer currentKitId = layers.getVirtualModels().getKits().get(slot);
+		List<SlotInfo> candidates = kitCandidates(slot, gender).stream()
+			.filter(k -> !Objects.equals(k.getKitId(), currentKitId))
+			.collect(Collectors.toList());
+		return candidates.isEmpty() ? null : randomOf(candidates);
+	}
+
+	// only kits applicable to the gender
+	private static List<SlotInfo> kitCandidates(KitType slot, int gender)
+	{
+		return KitUtil.KIT_TYPE_TO_KITS.getOrDefault(slot, new ArrayList<>()).stream()
+			.filter(k -> !k.isHidden() && k.getKitId(gender) != null && k != JawKit.NO_JAW)
+			.map(k -> SlotInfo.kit(k, gender))
+			.collect(Collectors.toList());
+	}
+
+	// returns null to leave the icon as is
+	@Nullable
+	private JawIcon findIcon()
 	{
 		if (locks.isIcon() || !settings.isBaseModels())
 		{
 			return null;
 		}
-		JawIcon icon = JawIcon.NOTHING;
+		List<JawIcon> icons = iconCandidates();
+		RandomizerDepth depth = settings.getDepth();
+		if (depth == RandomizerDepth.NONE || depth == RandomizerDepth.CURSED)
+		{
+			return random.nextDouble() < ICON_CHANCE ? randomOf(icons) : JawIcon.NOTHING;
+		}
+		return icons.stream()
+			.filter(i -> iconScore(i) > ICON_MIN_SCORE)
+			.max(Comparator.comparingDouble(this::iconScore))
+			.orElse(JawIcon.NOTHING);
+	}
+
+	// icons that pass the filters. "No icon" has no item, so it always passes
+	private List<JawIcon> iconCandidates()
+	{
 		ItemFilters filters = activeFilters();
-		List<JawIcon> icons = Arrays.stream(JawIcon.values())
+		return Arrays.stream(JawIcon.values())
 			.filter(i -> {
-				// "No icon" has no item, so it always passes
 				Integer itemId = JawKit.NO_JAW.getIconItemId(i);
 				return itemId == null || matchesFilters(itemId, filters);
 			})
 			.collect(Collectors.toList());
-		// score colors if depth is not minimal
-		RandomizerDepth depth = settings.getDepth();
-		if (depth != RandomizerDepth.NONE && depth != RandomizerDepth.CURSED)
-		{
-			Map<JawIcon, Double> scores = icons.stream()
-				.collect(Collectors.toMap(i -> i, i -> {
-					Integer itemId = JawKit.NO_JAW.getIconItemId(i);
-					return itemId != null ? colorScorer.score(itemId, null) : 0;
-				}));
-			// use icon if >75% match
-			icon = scores.entrySet().stream()
-				.filter(e -> e.getValue() > 0.75)
-				.max(Comparator.comparingDouble(Map.Entry::getValue))
-				.map(Map.Entry::getKey)
-				.orElse(JawIcon.NOTHING);
-		}
-		else if (random.nextDouble() > 0.33)
-		{
-			// since there aren't many icons, just prefer not showing one most of the time
-			icon = icons.get(random.nextInt(icons.size()));
-		}
-		return icon;
 	}
 
-	@VisibleForTesting
-	Map<ColorType, Colorable> findColors()
+	private double iconScore(JawIcon icon)
+	{
+		Integer itemId = JawKit.NO_JAW.getIconItemId(icon);
+		return itemId != null ? colorScorer.score(itemId, KitType.JAW) : 0;
+	}
+
+	private Map<ColorType, Colorable> findColors()
 	{
 		Map<ColorType, Colorable> result = new HashMap<>();
 		if (!settings.isColors())
 		{
 			return result;
 		}
-		RandomizerDepth depth = settings.getDepth();
 		for (ColorType colorType : ColorType.values())
 		{
 			if (locks.getColor(colorType))
 			{
 				continue;
 			}
-			List<Colorable> colorables = Arrays.asList(colorType.getColorables().clone());
-			Collections.shuffle(colorables, random);
-			int limit;
-			switch (depth)
+			Colorable best = pickColor(colorType, null);
+			if (best != null)
 			{
-				case LOW:
-					limit = Math.max(1, colorables.size() / 4);
-					break;
-				case MODERATE:
-				case CURSED:
-					limit = Math.max(1, colorables.size() / 2);
-					break;
-				case HIGH:
-					limit = colorables.size();
-					break;
-				default:
-					limit = 1;
+				result.put(colorType, best);
+				colorScorer.addPlayerColor(colorType, best);
 			}
-			int multiplier = depth == RandomizerDepth.CURSED ? -1 : 1;
-			Colorable best = colorables.stream()
-				.limit(limit)
-				.max(Comparator.comparingDouble(c -> colorScorer.score(c, colorType) * multiplier))
-				.orElse(colorables.get(0));
-			result.put(colorType, best);
-			colorScorer.addPlayerColor(colorType, best);
 		}
 		return result;
+	}
+
+	// compares a random sample of colors, sized by depth. Returns null if only the excluded color exists
+	@Nullable
+	private Colorable pickColor(ColorType type, @Nullable Integer excludedId)
+	{
+		List<Colorable> colorables = Arrays.stream(type.getColorables())
+			.filter(c -> !Objects.equals(c.getColorId(type), excludedId))
+			.collect(Collectors.toList());
+		if (colorables.isEmpty())
+		{
+			return null;
+		}
+		Collections.shuffle(colorables, random);
+		RandomizerDepth depth = settings.getDepth();
+		int multiplier = depth == RandomizerDepth.CURSED ? -1 : 1;
+		return colorables.stream()
+			.limit(colorSampleSize(depth, colorables.size()))
+			.max(Comparator.comparingDouble(c -> colorScorer.score(c, type) * multiplier))
+			.orElse(colorables.get(0));
+	}
+
+	private static int colorSampleSize(RandomizerDepth depth, int colorCount)
+	{
+		switch (depth)
+		{
+			case LOW:
+				return Math.max(1, colorCount / 4);
+			case MODERATE:
+			case CURSED:
+				return Math.max(1, colorCount / 2);
+			case HIGH:
+				return colorCount;
+			default:
+				return 1;
+		}
+	}
+
+	private ItemFilters activeFilters()
+	{
+		return settings.isUseFilters() ? filterStore.get() : ItemFilters.DEFAULT;
+	}
+
+	private boolean matchesFilters(int itemId, ItemFilters filters)
+	{
+		return filters.matches(() -> ItemProperties.of(itemManager.getItemComposition(itemId), itemManager));
+	}
+
+	private <T> T randomOf(List<T> options)
+	{
+		return options.get(random.nextInt(options.size()));
 	}
 }

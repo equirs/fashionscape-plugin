@@ -134,6 +134,7 @@ set. Click it to open the filters.
 * Slot locks: one toggle per slot. Locked toggles show a lock in the corner.
 * Colour locks: one swatch per colour, filled with your current colour.
 * The "x" at the end of each row unlocks everything in that row.
+* **Right-click** a slot, the jaw icon, or a colour to reroll just that one, even if it's locked.
 
 Locks only affect the randomizer. You can still change, clear, or undo locked slots yourself. Locks reset when you
 restart the client.

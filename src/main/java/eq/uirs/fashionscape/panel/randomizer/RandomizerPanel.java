@@ -38,7 +38,8 @@ public class RandomizerPanel extends JPanel
 	 */
 	public interface Actions
 	{
-		void randomize();
+		// runs a change to the outfit on the client thread
+		void changeLook(Runnable change);
 
 		void showSearchFilters();
 	}
@@ -62,10 +63,11 @@ public class RandomizerPanel extends JPanel
 
 		randomizeButton.setFocusPainted(false);
 		randomizeButton.addMouseListener(PanelUtil.hoverCursor(randomizeButton));
-		randomizeButton.addActionListener(e -> actions.randomize());
+		randomizeButton.addActionListener(e -> actions.changeLook(fashionManager::shuffle));
 		setUpFiltersLabel(actions);
 
-		locksSection = new LocksSection(fashionManager, itemManager, clientThread, this::refreshControls);
+		locksSection = new LocksSection(fashionManager, itemManager, clientThread, actions::changeLook,
+			this::refreshControls);
 		OptionsSection optionsSection = new OptionsSection(settings, this::refreshControls);
 		locksToggle = createSectionToggle("locks", locksSection, sections, KEY_LOCKS_EXPANDED);
 		SectionToggle optionsToggle = createSectionToggle("options", optionsSection, sections, KEY_OPTIONS_EXPANDED);
