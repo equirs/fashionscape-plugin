@@ -33,8 +33,17 @@ public class ColorScorer
 
 	private final Map<KitType, List<ItemColorInfo>> kitColors = new ConcurrentHashMap<>();
 	private final Map<ColorType, Colorable> playerColors = new ConcurrentHashMap<>();
+	// outfit colors by excluded slot or color type, cleared whenever the outfit changes
+	private final Map<Exclusion, Map<Integer, Double>> playerRgbCache = new ConcurrentHashMap<>();
 
 	private Integer gender;
+
+	@Value
+	private static class Exclusion
+	{
+		KitType kit;
+		ColorType color;
+	}
 
 	@Value
 	private static class Score
@@ -48,6 +57,7 @@ public class ColorScorer
 	// this should be called before scoring if relying on current player info
 	public void updatePlayerInfo()
 	{
+		playerRgbCache.clear();
 		kitColors.clear();
 		PlayerComposition composition = compositionHelper.getLocal();
 		if (composition == null)
@@ -78,6 +88,7 @@ public class ColorScorer
 
 	public void setPlayerInfo(Map<KitType, Integer> itemIds, Map<ColorType, Colorable> colors)
 	{
+		playerRgbCache.clear();
 		kitColors.clear();
 		playerColors.clear();
 		playerColors.putAll(colors);
@@ -97,6 +108,7 @@ public class ColorScorer
 	{
 		if (itemId != null)
 		{
+			playerRgbCache.clear();
 			kitColors.put(slot, colorsFor(itemId));
 		}
 	}
@@ -105,6 +117,7 @@ public class ColorScorer
 	{
 		if (colorable != null)
 		{
+			playerRgbCache.clear();
 			playerColors.put(type, colorable);
 		}
 	}
@@ -219,6 +232,12 @@ public class ColorScorer
 
 	// Maps rgb -> summed percentage in player, excluding the given slot or color type
 	private Map<Integer, Double> getPlayerRgbInfo(KitType excludeKit, ColorType excludeColor)
+	{
+		return playerRgbCache.computeIfAbsent(new Exclusion(excludeKit, excludeColor),
+			e -> computePlayerRgbInfo(excludeKit, excludeColor));
+	}
+
+	private Map<Integer, Double> computePlayerRgbInfo(KitType excludeKit, ColorType excludeColor)
 	{
 		Map<Integer, Double> unscaled = kitColors.entrySet().stream()
 			.filter(e -> e.getKey() != excludeKit)

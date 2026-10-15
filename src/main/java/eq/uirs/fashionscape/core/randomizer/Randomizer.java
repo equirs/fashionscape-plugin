@@ -27,13 +27,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
-import net.runelite.api.ItemComposition;
 import net.runelite.api.kit.KitType;
 import net.runelite.client.game.ItemManager;
 
@@ -120,17 +120,12 @@ public class Randomizer
 			{
 				continue;
 			}
-			ItemComposition itemComposition = itemManager.getItemComposition(i);
-			int itemId = itemComposition.getId();
-			KitType slot = ItemSlotUtil.getSlot(itemId, itemManager);
-			if (slot == null)
+			KitType slot = ItemSlotUtil.getSlot(i, itemManager);
+			if (slot != null)
 			{
-				continue;
+				slotToItemsMemo.computeIfAbsent(slot, s -> new ArrayList<>())
+					.add(SlotInfo.lookUp(i + FashionManager.ITEM_OFFSET, slot));
 			}
-			SlotInfo slotInfo = SlotInfo.lookUp(itemId + FashionManager.ITEM_OFFSET, slot);
-			List<SlotInfo> itemsInSlot = slotToItemsMemo.getOrDefault(slot, new ArrayList<>());
-			itemsInSlot.add(slotInfo);
-			slotToItemsMemo.put(slot, itemsInSlot);
 		}
 	}
 
@@ -172,26 +167,50 @@ public class Randomizer
 			{
 				continue;
 			}
-			// items in this slot cannot conflict with locked or already-filled slots
-			Set<KitType> remainingSet = new HashSet<>(remainingItemSlots);
-			List<SlotInfo> allCandidates = slotToItemsMemo.getOrDefault(slot, new ArrayList<>()).stream()
-				.filter(slotInfo -> locks.isAllowed(slot, slotInfo) &&
-					remainingSet.containsAll(slotInfo.getHidden()))
-				.collect(Collectors.toList());
-			if (!allCandidates.isEmpty())
+			List<SlotInfo> slotItems = slotToItemsMemo.getOrDefault(slot, new ArrayList<>());
+			Predicate<SlotInfo> fits = fitsOutfit(slot, new HashSet<>(remainingItemSlots));
+			List<SlotInfo> candidates = ListUtil.takeRandomMatches(slotItems, intelligence.getDepth(), fits, random);
+			if (candidates.isEmpty())
 			{
-				List<SlotInfo> candidates = ListUtil.takeRandomSample(allCandidates, intelligence.getDepth(), random);
-				int multiplier = intelligence == RandomizerIntelligence.CURSED ? -1 : 1;
-				SlotInfo bestMatch = candidates.stream()
-					.max(Comparator.comparingDouble(c -> multiplier * colorScorer.score(c.getItemId(), c.getSlot())))
-					.orElse(candidates.get(0));
-				result.add(bestMatch);
-				// also remove slots that the match hides
-				bestMatch.getHidden().forEach(remainingItemSlots::remove);
-				colorScorer.addPlayerInfo(bestMatch.getSlot(), bestMatch.getItemId());
+				continue;
 			}
+			SlotInfo bestMatch = bestColorMatch(candidates, slot, intelligence);
+			result.add(bestMatch);
+			// also remove slots that the match hides
+			bestMatch.getHidden().forEach(remainingItemSlots::remove);
+			colorScorer.addPlayerInfo(bestMatch.getSlot(), bestMatch.getItemId());
 		}
 		return result;
+	}
+
+	// returns a check for items that only hide open slots and don't conflict with locks
+	private Predicate<SlotInfo> fitsOutfit(KitType slot, Set<KitType> openSlots)
+	{
+		// for an unlocked slot, the lock check only varies by hidden slots while layers stay unchanged
+		Map<Set<KitType>, Boolean> allowedByHidden = new HashMap<>();
+		return item -> {
+			Set<KitType> hidden = item.getHidden();
+			boolean hidesOnlyOpenSlots = openSlots.containsAll(hidden);
+			return hidesOnlyOpenSlots && allowedByHidden.computeIfAbsent(hidden, h -> locks.isAllowed(slot, item));
+		};
+	}
+
+	private SlotInfo bestColorMatch(List<SlotInfo> candidates, KitType slot, RandomizerIntelligence intelligence)
+	{
+		// CURSED picks the worst match instead
+		int multiplier = intelligence == RandomizerIntelligence.CURSED ? -1 : 1;
+		SlotInfo best = candidates.get(0);
+		double bestScore = Double.NEGATIVE_INFINITY;
+		for (SlotInfo candidate : candidates)
+		{
+			double score = multiplier * colorScorer.score(candidate.getItemId(), slot);
+			if (score > bestScore)
+			{
+				best = candidate;
+				bestScore = score;
+			}
+		}
+		return best;
 	}
 
 	@VisibleForTesting

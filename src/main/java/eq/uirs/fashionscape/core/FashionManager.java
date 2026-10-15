@@ -107,6 +107,7 @@ public class FashionManager
 			{
 				return false;
 			}
+			randomizer.repopulateMemo();
 			configHelper.migrateEquipmentInfo();
 			doPreRefreshCheck();
 			configHelper.loadFromConfig();

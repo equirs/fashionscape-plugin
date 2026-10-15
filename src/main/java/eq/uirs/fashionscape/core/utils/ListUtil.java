@@ -1,28 +1,30 @@
 package eq.uirs.fashionscape.core.utils;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Predicate;
 
 public class ListUtil
 {
 	/**
-	 * Takes n random elements from the given list and returns them as a sublist.
-	 * Returns the original list if n >= list size.
+	 * Takes up to n random elements that pass the filter. Stops testing elements once n are found.
 	 * Note that this function rearranges the list argument's contents.
 	 * Implementation is based on the Fisher-Yates shuffle algorithm.
 	 */
-	public static <T> List<T> takeRandomSample(List<T> list, int n, Random random)
+	public static <T> List<T> takeRandomMatches(List<T> list, int n, Predicate<T> filter, Random random)
 	{
-		int size = list.size();
-		if (n >= size)
-		{
-			return list;
-		}
-		for (int i = size - 1; i >= size - n; i--)
+		List<T> result = new ArrayList<>();
+		for (int i = list.size() - 1; i >= 0 && result.size() < n; i--)
 		{
 			Collections.swap(list, i, random.nextInt(i + 1));
+			T element = list.get(i);
+			if (filter.test(element))
+			{
+				result.add(element);
+			}
 		}
-		return list.subList(size - n, size);
+		return result;
 	}
 }

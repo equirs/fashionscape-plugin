@@ -4,10 +4,10 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
@@ -19,36 +19,42 @@ public class ListUtilTest
 	}
 
 	@Test
-	void wholeListSampleReturnsOriginal()
+	void takesEveryMatchWhenFewerThanRequested()
 	{
-		List<Integer> list = range(5);
-		assertSame(list, ListUtil.takeRandomSample(list, 5, new Random(0)));
-		assertSame(list, ListUtil.takeRandomSample(list, 10, new Random(0)));
+		List<Integer> matches = ListUtil.takeRandomMatches(range(10), 20, i -> i % 2 == 0, new Random(0));
+		assertEquals(new HashSet<>(range(5).stream().map(i -> i * 2).collect(Collectors.toList())),
+			new HashSet<>(matches));
 	}
 
 	@Test
-	void sampleNothing()
+	void takesNothing()
 	{
-		assertTrue(ListUtil.takeRandomSample(range(5), 0, new Random(0)).isEmpty());
+		assertTrue(ListUtil.takeRandomMatches(range(5), 0, i -> true, new Random(0)).isEmpty());
 	}
 
 	@Test
-	void takeSample()
+	void takesDistinctMatches()
 	{
 		List<Integer> list = range(10);
-		List<Integer> sample = ListUtil.takeRandomSample(list, 4, new Random(0));
+		List<Integer> sample = ListUtil.takeRandomMatches(list, 4, i -> i > 2, new Random(0));
 		assertEquals(4, sample.size());
-		// should sample without replacement
 		assertEquals(4, new HashSet<>(sample).size());
-		// every element came from the source range
-		assertTrue(list.containsAll(sample));
+		assertTrue(sample.stream().allMatch(i -> i > 2));
+	}
+
+	@Test
+	void stopsTestingOnceFound()
+	{
+		AtomicInteger tests = new AtomicInteger();
+		ListUtil.takeRandomMatches(range(100), 3, i -> tests.incrementAndGet() > 0, new Random(0));
+		assertEquals(3, tests.get());
 	}
 
 	@Test
 	void deterministicSample()
 	{
-		List<Integer> a = ListUtil.takeRandomSample(range(20), 6, new Random(1));
-		List<Integer> b = ListUtil.takeRandomSample(range(20), 6, new Random(1));
+		List<Integer> a = ListUtil.takeRandomMatches(range(20), 6, i -> true, new Random(1));
+		List<Integer> b = ListUtil.takeRandomMatches(range(20), 6, i -> true, new Random(1));
 		assertEquals(a, b);
 	}
 }
