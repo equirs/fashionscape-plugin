@@ -1,7 +1,5 @@
 package eq.uirs.fashionscape.core.event;
 
-import eq.uirs.fashionscape.core.LockStatus;
-import javax.annotation.Nullable;
 import lombok.EqualsAndHashCode;
 import lombok.Value;
 import net.runelite.api.kit.KitType;
@@ -11,6 +9,5 @@ import net.runelite.api.kit.KitType;
 public class LockChanged
 {
 	KitType slot;
-	@Nullable
-	LockStatus status;
+	boolean locked;
 }

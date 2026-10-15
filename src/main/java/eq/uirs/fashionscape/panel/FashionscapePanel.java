@@ -12,8 +12,8 @@ import eq.uirs.fashionscape.core.event.KitChanged;
 import eq.uirs.fashionscape.core.event.KnownKitChanged;
 import eq.uirs.fashionscape.core.event.LoadoutsChanged;
 import eq.uirs.fashionscape.core.event.LockChanged;
-import eq.uirs.fashionscape.data.color.ColorType;
 import eq.uirs.fashionscape.panel.loadout.LoadoutsPanel;
+import eq.uirs.fashionscape.panel.randomizer.RandomizerPanel;
 import eq.uirs.fashionscape.panel.search.SearchPanel;
 import eq.uirs.fashionscape.remote.RemoteCategory;
 import eq.uirs.fashionscape.remote.RemoteDataHandler;
@@ -22,8 +22,6 @@ import java.awt.CardLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
-import java.util.Arrays;
-import java.util.Objects;
 import javax.inject.Inject;
 import javax.inject.Named;
 import javax.swing.JButton;
@@ -54,7 +52,6 @@ public class FashionscapePanel extends PluginPanel
 
 	private JButton undo;
 	private JButton redo;
-	private JButton shuffle;
 	private JButton clear;
 
 	private final SearchClearingPanel tabDisplayPanel;
@@ -65,6 +62,7 @@ public class FashionscapePanel extends PluginPanel
 	private final KitsPanel kitsPanel;
 	private final ItemsPanel itemsPanel;
 	private final LoadoutsPanel loadoutsPanel;
+	private final RandomizerPanel randomizerPanel;
 	private final NetworkErrorPanel networkErrorPanel;
 
 	private static final String TABS_CARD = "tabs";
@@ -72,6 +70,8 @@ public class FashionscapePanel extends PluginPanel
 	private final JPanel cards = new JPanel(new CardLayout());
 	// selected while the loadouts view is open
 	private JToggleButton loadoutsButton;
+	// selected while the randomizer panel is open
+	private JToggleButton randomizerButton;
 
 	@RequiredArgsConstructor
 	static class SearchClearingPanel extends JPanel
@@ -128,6 +128,11 @@ public class FashionscapePanel extends PluginPanel
 		this.loadoutsPanel = loadoutsPanel;
 		loadoutsPanel.setOnClose(this::closeLoadouts);
 		loadoutsPanel.setCanSave(hasVirtuals());
+		randomizerPanel = new RandomizerPanel(fashionManager, () -> clientThread.invokeLater(() -> {
+			fashionManager.shuffle();
+			onLookChanged();
+		}));
+		randomizerPanel.setVisible(false);
 
 		MaterialTab itemsTab = new MaterialTab("Items", tabGroup, itemsPanel);
 		MaterialTab kitsTab = new MaterialTab("Base", tabGroup, kitsPanel);
@@ -166,8 +171,10 @@ public class FashionscapePanel extends PluginPanel
 		}
 		tabGroup.select(itemsTab);
 
-		JPanel buttonPanel = setUpButtonPanel();
-		add(buttonPanel, BorderLayout.NORTH);
+		JPanel topPanel = new JPanel(new BorderLayout());
+		topPanel.add(setUpButtonPanel(), BorderLayout.NORTH);
+		topPanel.add(randomizerPanel, BorderLayout.CENTER);
+		add(topPanel, BorderLayout.NORTH);
 
 		tabPanel.add(tabGroup, BorderLayout.NORTH);
 		tabPanel.add(tabDisplayPanel, BorderLayout.CENTER);
@@ -186,7 +193,7 @@ public class FashionscapePanel extends PluginPanel
 	@Subscribe
 	public void onLockChanged(LockChanged e)
 	{
-		refreshButtonsEnabled();
+		randomizerPanel.onLockChanged(e);
 		itemsPanel.onLockChanged(e);
 		searchPanel.onLockChanged(e);
 		kitsPanel.onLockChanged(e);
@@ -195,13 +202,14 @@ public class FashionscapePanel extends PluginPanel
 	@Subscribe
 	public void onIconLockChanged(IconLockChanged e)
 	{
+		randomizerPanel.onIconLockChanged(e);
 		kitsPanel.onIconLockChanged(e);
 	}
 
 	@Subscribe
 	public void onColorLockChanged(ColorLockChanged e)
 	{
-		refreshButtonsEnabled();
+		randomizerPanel.onColorLockChanged(e);
 		kitsPanel.onColorLockChanged(e);
 	}
 
@@ -225,6 +233,7 @@ public class FashionscapePanel extends PluginPanel
 	public void onColorChanged(ColorChanged e)
 	{
 		refreshButtonsEnabled();
+		randomizerPanel.onColorChanged(e);
 		kitsPanel.onColorChanged(e);
 	}
 
@@ -261,7 +270,6 @@ public class FashionscapePanel extends PluginPanel
 
 	private void refreshButtonsEnabled()
 	{
-		checkButtonEnabled(shuffle);
 		checkButtonEnabled(clear);
 		loadoutsPanel.setCanSave(hasVirtuals());
 	}
@@ -325,17 +333,22 @@ public class FashionscapePanel extends PluginPanel
 		buttonContainer.add(redo, c);
 		c.gridx++;
 
-		shuffle = new JButton(PanelUtil.icon("shuffle"));
-		shuffle.setSize(12, 12);
-		shuffle.setToolTipText("Randomize");
-		shuffle.addActionListener(e -> clientThread.invokeLater(() -> {
-			fashionManager.shuffle();
-			onLookChanged();
-		}));
-		checkButtonEnabled(shuffle);
-		shuffle.setFocusPainted(false);
-		shuffle.addMouseListener(PanelUtil.hoverCursor(this));
-		buttonContainer.add(shuffle, c);
+		randomizerButton = new JToggleButton(PanelUtil.icon("shuffle"));
+		randomizerButton.setToolTipText("Randomizer");
+		// the click has already toggled the selection
+		randomizerButton.addActionListener(e -> {
+			if (randomizerButton.isSelected())
+			{
+				openRandomizer();
+			}
+			else
+			{
+				closeRandomizer();
+			}
+		});
+		randomizerButton.setFocusPainted(false);
+		randomizerButton.addMouseListener(PanelUtil.hoverCursor(this));
+		buttonContainer.add(randomizerButton, c);
 		c.gridx++;
 
 		loadoutsButton = new JToggleButton(PanelUtil.icon("load"));
@@ -379,8 +392,27 @@ public class FashionscapePanel extends PluginPanel
 		return buttonContainer;
 	}
 
+	private void openRandomizer()
+	{
+		if (loadoutsButton.isSelected())
+		{
+			closeLoadouts();
+		}
+		randomizerButton.setSelected(true);
+		randomizerPanel.setVisible(true);
+		revalidate();
+	}
+
+	private void closeRandomizer()
+	{
+		randomizerButton.setSelected(false);
+		randomizerPanel.setVisible(false);
+		revalidate();
+	}
+
 	private void openLoadouts()
 	{
+		closeRandomizer();
 		loadoutsButton.setSelected(true);
 		loadoutsPanel.rebuild();
 		((CardLayout) cards.getLayout()).show(cards, LOADOUTS_CARD);
@@ -400,22 +432,6 @@ public class FashionscapePanel extends PluginPanel
 		return !fashionManager.getLayers().getVirtualModels().isEmpty();
 	}
 
-	private boolean hasUnlocked()
-	{
-		long numUnlockedSlots = Arrays.stream(KitType.values())
-			.filter(Objects::nonNull)
-			.map(fashionManager::isSlotLocked)
-			.filter(b -> !b)
-			.count();
-		long numUnlockedColors = Arrays.stream(ColorType.values())
-			.filter(Objects::nonNull)
-			.map(fashionManager::isColorLocked)
-			.filter(b -> !b)
-			.count();
-		long unlockedIcon = fashionManager.isIconLocked() ? 0 : 1;
-		return numUnlockedSlots + numUnlockedColors + unlockedIcon > 0;
-	}
-
 	private void checkButtonEnabled(JButton button)
 	{
 		if (button == null)
@@ -430,10 +446,6 @@ public class FashionscapePanel extends PluginPanel
 		else if (button == redo)
 		{
 			enabled = fashionManager.canRedo();
-		}
-		else if (button == shuffle)
-		{
-			enabled = hasUnlocked();
 		}
 		// other buttons are always enabled
 		button.setEnabled(enabled);

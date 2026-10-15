@@ -61,7 +61,7 @@ class ItemPanel extends AbsItemPanel
 
 		lockButton = new JButton();
 		configureButton(lockButton, ICON_SIZE);
-		lockButton.addActionListener(e -> fashionManager.toggleItemLocked(slot));
+		lockButton.addActionListener(e -> fashionManager.toggleSlotLocked(slot));
 		buttons.add(lockButton);
 
 		xButton = new JButton();
@@ -127,7 +127,7 @@ class ItemPanel extends AbsItemPanel
 
 	void updateLockButton()
 	{
-		PanelUtil.applyLockButton(lockButton, fashionManager.isItemLocked(slot),
+		PanelUtil.applyLockButton(lockButton, fashionManager.isSlotLocked(slot),
 			slot.name().toLowerCase() + " slot");
 	}
 

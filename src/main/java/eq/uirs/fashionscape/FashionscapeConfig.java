@@ -187,63 +187,6 @@ public interface FashionscapeConfig extends Config
 	void setColors(byte[] colorMapBytes);
 
 	@ConfigItem(
-		keyName = "currentLocks",
-		name = "Current locks",
-		description = "The player's lock statuses set by the plugin (hidden)",
-		hidden = true
-	)
-	default byte[] locks()
-	{
-		return null;
-	}
-
-	@ConfigItem(
-		keyName = "currentLocks",
-		name = "Current locks",
-		description = "The player's lock statuses set by the plugin (hidden)",
-		hidden = true
-	)
-	void setLocks(byte[] locks);
-
-	@ConfigItem(
-		keyName = "currentColorLocks",
-		name = "Current color locks",
-		description = "The player's color lock statuses set by the plugin (hidden)",
-		hidden = true
-	)
-	default byte[] colorLocks()
-	{
-		return null;
-	}
-
-	@ConfigItem(
-		keyName = "currentColorLocks",
-		name = "Current color locks",
-		description = "The player's color lock statuses set by the plugin (hidden)",
-		hidden = true
-	)
-	void setColorLocks(byte[] colorLocks);
-
-	@ConfigItem(
-		keyName = "currentIconLocked",
-		name = "Current icon locked",
-		description = "The player's icon lock status set by the plugin (hidden)",
-		hidden = true
-	)
-	default boolean iconLocked()
-	{
-		return false;
-	}
-
-	@ConfigItem(
-		keyName = "currentIconLocked",
-		name = "Current icon locked",
-		description = "The player's icon lock status set by the plugin (hidden)",
-		hidden = true
-	)
-	void setIconLocked(boolean value);
-
-	@ConfigItem(
 		keyName = KEY_REAL_KITS,
 		name = "Real kit ids",
 		description = "Known kit ids of the current player (hidden, per-profile)",

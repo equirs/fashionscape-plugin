@@ -1,23 +1,19 @@
 package eq.uirs.fashionscape.core;
 
+import com.google.common.collect.ImmutableList;
 import com.google.gson.reflect.TypeToken;
 import eq.uirs.fashionscape.FashionscapeConfig;
 import eq.uirs.fashionscape.core.event.ColorChanged;
-import eq.uirs.fashionscape.core.event.ColorLockChanged;
 import eq.uirs.fashionscape.core.event.IconChanged;
-import eq.uirs.fashionscape.core.event.IconLockChanged;
 import eq.uirs.fashionscape.core.event.ItemChanged;
 import eq.uirs.fashionscape.core.event.KitChanged;
-import eq.uirs.fashionscape.core.event.LockChanged;
 import eq.uirs.fashionscape.core.layer.Layers;
-import eq.uirs.fashionscape.core.layer.Locks;
 import eq.uirs.fashionscape.core.layer.ModelType;
 import eq.uirs.fashionscape.core.model.ModelInfo;
 import eq.uirs.fashionscape.core.utils.ConfigSerializer;
 import eq.uirs.fashionscape.data.color.ColorType;
 import eq.uirs.fashionscape.data.kit.JawIcon;
 import java.lang.reflect.Type;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,11 +41,12 @@ public class ConfigHelper
 	//@formatter:off
 	private static final Type EQUIPMENT_INFO_TYPE = new TypeToken<HashMap<KitType, SlotInfo>>(){}.getType();
 	private static final Type COLORS_TYPE = new TypeToken<HashMap<Integer, Integer>>(){}.getType();
-	private static final Type LOCKS_TYPE = new TypeToken<HashMap<KitType, LockStatus>>(){}.getType();
-	private static final Type COLOR_LOCKS_TYPE = new TypeToken<HashMap<ColorType, Boolean>>(){}.getType();
 	private static final Type KIT_IDS_TYPE = new TypeToken<HashMap<KitType, Integer>>(){}.getType();
 	//@formatter:on
 	private static final int DEBOUNCE_DELAY_MS = 500;
+	// locks used to be saved
+	private static final List<String> LEGACY_LOCK_KEYS = ImmutableList.of("currentLocks", "currentColorLocks",
+		"currentIconLocked");
 
 	@Inject
 	private Client client;
@@ -69,9 +66,6 @@ public class ConfigHelper
 	@Inject
 	private Layers layers;
 
-	@Inject
-	private Locks locks;
-
 	// should only load once since config might be behind local state.
 	// saving is also blocked until this is set, otherwise unread config would get clobbered
 	private boolean hasLoadedConfig;
@@ -80,7 +74,6 @@ public class ConfigHelper
 	private Future<?> kitsSaveFuture;
 	private Future<?> equipSaveFuture;
 	private Future<?> iconSaveFuture;
-	private Future<?> locksSaveFuture;
 
 	@Subscribe
 	public void onColorChanged(ColorChanged e)
@@ -123,27 +116,9 @@ public class ConfigHelper
 		}
 	}
 
-	@Subscribe
-	public void onColorLockChanged(ColorLockChanged e)
-	{
-		saveLocksDebounced();
-	}
-
-	@Subscribe
-	public void onIconLockChanged(IconLockChanged e)
-	{
-		saveLocksDebounced();
-	}
-
-	@Subscribe
-	public void onLockChanged(LockChanged e)
-	{
-		saveLocksDebounced();
-	}
-
 	/**
 	 * Reads from global config. Call after listeners are set (i.e., after panels created).
-	 * This only needs to be called once after client restart; layers and locks will remain even when plugin shuts down
+	 * This only needs to be called once after client restart; layers will remain even when plugin shuts down
 	 */
 	void loadFromConfig()
 	{
@@ -159,14 +134,11 @@ public class ConfigHelper
 		Map<ColorType, Integer> colorIds = rawColorIds.entrySet().stream()
 			.collect(Collectors.toMap(e -> allColorTypes[e.getKey()], Map.Entry::getValue));
 
-		Map<KitType, LockStatus> lockStatuses = safeDeserialize(config.locks(), LOCKS_TYPE, new HashMap<>());
-		Map<ColorType, Boolean> colorLocks = safeDeserialize(config.colorLocks(), COLOR_LOCKS_TYPE, new HashMap<>());
-
 		Integer iconId = config.icon();
 		JawIcon icon = iconId != null ? JawIcon.fromId(config.icon()) : null;
 
 		layers.restore(equipInfo, colorIds, icon);
-		locks.restore(lockStatuses, colorLocks, config.iconLocked());
+		LEGACY_LOCK_KEYS.forEach(key -> configManager.unsetConfiguration(FashionscapeConfig.GROUP, key));
 	}
 
 	private <T> T safeDeserialize(byte[] bytes, Type type, T fallback)
@@ -280,27 +252,6 @@ public class ConfigHelper
 			HashMap<KitType, Integer> result = new HashMap<>(layers.getRealModels().getKits().getAll());
 			byte[] bytes = configSerializer.serialize(result);
 			configManager.setRSProfileConfiguration(FashionscapeConfig.GROUP, FashionscapeConfig.KEY_REAL_KITS, bytes);
-		});
-	}
-
-	private void saveLocksDebounced()
-	{
-		if (!hasLoadedConfig)
-		{
-			return;
-		}
-		locksSaveFuture = withDebounce(locksSaveFuture, () -> {
-			//noinspection DataFlowIssue (filter ensures non-null)
-			Map<KitType, LockStatus> lockedSlots = Arrays.stream(KitType.values())
-				.filter(slot -> locks.get(slot) != null)
-				.collect(Collectors.toMap(slot -> slot, slot -> locks.get(slot)));
-			byte[] locksBytes = configSerializer.serialize(new HashMap<>(lockedSlots));
-			config.setLocks(locksBytes);
-			Map<ColorType, Boolean> colorLocks = Arrays.stream(ColorType.values())
-				.collect(Collectors.toMap(type -> type, locks::getColor));
-			byte[] colorBytes = configSerializer.serialize(new HashMap<>(colorLocks));
-			config.setColorLocks(colorBytes);
-			config.setIconLocked(locks.isIcon());
 		});
 	}
 

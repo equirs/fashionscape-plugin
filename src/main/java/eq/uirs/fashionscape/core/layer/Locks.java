@@ -1,18 +1,15 @@
 package eq.uirs.fashionscape.core.layer;
 
 import com.google.common.collect.Sets;
-import eq.uirs.fashionscape.core.LockStatus;
 import eq.uirs.fashionscape.core.SlotInfo;
 import eq.uirs.fashionscape.core.event.ColorLockChanged;
 import eq.uirs.fashionscape.core.event.IconLockChanged;
 import eq.uirs.fashionscape.core.event.LockChanged;
 import eq.uirs.fashionscape.core.model.Items;
 import eq.uirs.fashionscape.data.color.ColorType;
-import java.util.HashMap;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -21,7 +18,6 @@ import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import lombok.Getter;
-import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.kit.KitType;
@@ -38,24 +34,14 @@ public class Locks
 	private final Layers layers;
 	private final EventBus eventBus;
 
-	private final Map<KitType, LockStatus> slots = new HashMap<>();
+	private final Set<KitType> slots = EnumSet.noneOf(KitType.class);
 	private final Set<ColorType> colors = new HashSet<>();
 	@Getter
 	private boolean icon = false;
 
-	@Nullable
-	public LockStatus get(KitType slot)
-	{
-		return slots.get(slot);
-	}
-
-	/**
-	 * Whether the slot is locked on a non-null LockStatus.
-	 * Use `get` if the exact status is needed.
-	 */
 	public boolean contains(KitType slot)
 	{
-		return get(slot) != null;
+		return slots.contains(slot);
 	}
 
 	/**
@@ -66,17 +52,17 @@ public class Locks
 		return colors.contains(type);
 	}
 
-	public void set(KitType slot, @Nullable LockStatus value)
+	public void set(KitType slot, boolean locked)
 	{
-		if (value == null)
+		if (locked)
 		{
-			slots.remove(slot);
+			slots.add(slot);
 		}
 		else
 		{
-			slots.put(slot, value);
+			slots.remove(slot);
 		}
-		eventBus.post(new LockChanged(slot, value));
+		eventBus.post(new LockChanged(slot, locked));
 	}
 
 	public void set(ColorType color, boolean locked)
@@ -98,18 +84,9 @@ public class Locks
 		eventBus.post(new IconLockChanged(locked));
 	}
 
-	public void toggle(KitType slot, @NonNull LockStatus type)
+	public void toggle(KitType slot)
 	{
-		LockStatus old = slots.get(slot);
-		// if slot wasn't locked (or going from item -> kit+item), add to locks. otherwise unlock
-		if (old == null || (old == LockStatus.ITEM && type == LockStatus.ALL))
-		{
-			set(slot, type);
-		}
-		else
-		{
-			set(slot, null);
-		}
+		set(slot, !contains(slot));
 	}
 
 	public void toggle(ColorType color)
@@ -124,7 +101,7 @@ public class Locks
 
 	public void clear()
 	{
-		new HashSet<>(slots.keySet()).forEach(k -> set(k, null));
+		new HashSet<>(slots).forEach(k -> set(k, false));
 		new HashSet<>(colors).forEach(c -> set(c, false));
 		setIcon(false);
 	}
@@ -145,15 +122,9 @@ public class Locks
 		Items items = layers.getVirtualModels().getItems();
 		SlotInfo existing = items.get(slot);
 		// 1. is the slot locked?
-		LockStatus status = slots.get(slot);
-		if (status != null)
+		if (contains(slot))
 		{
-			// lock will prevent if this change involves items or if both kits+items are locked
-			boolean changingItems = existing != null && existing.isItem() || info != null && info.isItem();
-			if (status == LockStatus.ALL || changingItems)
-			{
-				conflicts.add(slot);
-			}
+			conflicts.add(slot);
 		}
 		// 2. could a locked item in another slot be forcibly hiding this slot, preventing any change?
 		// e.g., if locked on a full helm item, can't change hair/jaw
@@ -165,7 +136,7 @@ public class Locks
 		// 3. will this change hide or un-hide any other locked slots as a side effect?
 		// e.g., if hair is locked, any head slot change must keep hair shown/hidden as it was before.
 		// if multiple items are removed by a single slot change, before/after must still match on hidden+locked slots.
-		Set<KitType> locked = slots.keySet();
+		Set<KitType> locked = slots;
 		Set<KitType> incHidden = info != null ? info.getHidden() : new HashSet<>();
 		Set<KitType> outHidden = existing != null ? existing.getHidden() : new HashSet<>();
 		Set<KitType> hiddenLockedIncoming = new HashSet<>(Sets.intersection(incHidden, locked));
@@ -188,19 +159,5 @@ public class Locks
 		// any slot in one set but not the other is considered to be in conflict
 		conflicts.addAll(Sets.symmetricDifference(hiddenLockedIncoming, hiddenLockedOutgoing));
 		return conflicts;
-	}
-
-	// restores previously-set locks from config
-	public void restore(Map<KitType, LockStatus> slots, Map<ColorType, Boolean> colors, boolean icon)
-	{
-		for (KitType slot : KitType.values())
-		{
-			set(slot, slots.get(slot));
-		}
-		for (ColorType type : ColorType.values())
-		{
-			set(type, Objects.equals(true, colors.get(type)));
-		}
-		setIcon(icon);
 	}
 }

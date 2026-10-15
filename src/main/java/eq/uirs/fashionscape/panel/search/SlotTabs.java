@@ -30,7 +30,7 @@ class SlotTabs extends MaterialTabGroup
 		for (PanelEquipSlot panelSlot : PanelEquipSlot.values())
 		{
 			KitType kitType = panelSlot.getKitType();
-			boolean isLocked = kitType != null && fashionManager.isItemLocked(kitType);
+			boolean isLocked = kitType != null && fashionManager.isSlotLocked(kitType);
 			MaterialTab tab = new MaterialTab(iconFor(panelSlot, isLocked), this, null);
 			tab.setToolTipText(panelSlot.getDisplayName());
 			tab.addMouseListener(PanelUtil.hoverCursor(tab));
@@ -54,7 +54,7 @@ class SlotTabs extends MaterialTabGroup
 		PanelEquipSlot panelSlot = panelSlotFor(e.getSlot());
 		if (panelSlot != PanelEquipSlot.ALL)
 		{
-			tabMap.get(panelSlot).setIcon(iconFor(panelSlot, e.getStatus() != null));
+			tabMap.get(panelSlot).setIcon(iconFor(panelSlot, e.isLocked()));
 		}
 	}
 

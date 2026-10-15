@@ -103,7 +103,7 @@ public class KitPanel extends DropdownIconPanel
 			allKits.addAll(Arrays.asList(Kit.allInSlot(slot, false)));
 			setIcon(icon, image);
 			configureButton(lockButton);
-			lockButton.addActionListener(e -> fashionManager.toggleKitLocked(slot));
+			lockButton.addActionListener(e -> fashionManager.toggleSlotLocked(slot));
 			buttons.add(lockButton);
 		}
 		else if (type != null)
@@ -346,7 +346,7 @@ public class KitPanel extends DropdownIconPanel
 			@Override
 			public void mouseEntered(MouseEvent e)
 			{
-				if (!fashionManager.isKitLocked(slot))
+				if (!fashionManager.isSlotLocked(slot))
 				{
 					setCursor(new Cursor(Cursor.HAND_CURSOR));
 					fashionManager.hoverOverKit(slot, kitId);
@@ -458,7 +458,7 @@ public class KitPanel extends DropdownIconPanel
 	{
 		if (slot != null)
 		{
-			PanelUtil.applyLockButton(lockButton, fashionManager.isKitLocked(slot),
+			PanelUtil.applyLockButton(lockButton, fashionManager.isSlotLocked(slot),
 				slot.name().toLowerCase() + " slot");
 		}
 	}

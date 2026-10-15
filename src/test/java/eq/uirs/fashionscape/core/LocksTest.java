@@ -1,14 +1,11 @@
 package eq.uirs.fashionscape.core;
 
-import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.inject.Inject;
 import eq.uirs.fashionscape.base.BaseLayersTest;
 import eq.uirs.fashionscape.core.layer.Locks;
 import eq.uirs.fashionscape.data.color.ColorType;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 import lombok.Value;
@@ -24,7 +21,7 @@ public class LocksTest extends BaseLayersTest
 	public static class AllowCase
 	{
 		// setup
-		Map<KitType, LockStatus> locks;
+		Set<KitType> locks;
 		Set<SlotInfo> items;
 		// input
 		KitType slot;
@@ -35,7 +32,7 @@ public class LocksTest extends BaseLayersTest
 	public static class DisallowCase
 	{
 		// setup
-		Map<KitType, LockStatus> locks;
+		Set<KitType> locks;
 		Set<SlotInfo> items;
 		// input
 		KitType slot;
@@ -51,46 +48,34 @@ public class LocksTest extends BaseLayersTest
 	{
 		return Stream.of(
 			// if there are no locks, any modification is allowed
-			new AllowCase(new HashMap<>(), new HashSet<>(), KitType.AMULET, TestData.camulet),
-			// if only item is locked, changing to kit is allowed
-			new AllowCase(
-				ImmutableMap.of(KitType.LEGS, LockStatus.ITEM),
-				new HashSet<>(),
-				KitType.LEGS,
-				TestData.flaresLegs),
-			// if only item is locked, unsetting a kit is allowed
-			new AllowCase(
-				ImmutableMap.of(KitType.LEGS, LockStatus.ITEM),
-				ImmutableSet.of(TestData.flaresLegs),
-				KitType.LEGS,
-				null),
+			new AllowCase(new HashSet<>(), new HashSet<>(), KitType.AMULET, TestData.camulet),
 			// neither helm changes jaw
 			new AllowCase(
-				ImmutableMap.of(KitType.JAW, LockStatus.ALL),
+				ImmutableSet.of(KitType.JAW),
 				ImmutableSet.of(TestData.redPartyHat, TestData.daliJaw),
 				KitType.HEAD,
 				TestData.runeMedHelm),
 			// helm affects neither hair nor jaw
 			new AllowCase(
-				ImmutableMap.of(KitType.JAW, LockStatus.ALL, KitType.HAIR, LockStatus.ALL),
+				ImmutableSet.of(KitType.JAW, KitType.HAIR),
 				ImmutableSet.of(TestData.redPartyHat),
 				KitType.HEAD,
 				null),
 			// changing to 1h weapon doesn't affect shield
 			new AllowCase(
-				ImmutableMap.of(KitType.SHIELD, LockStatus.ALL),
+				ImmutableSet.of(KitType.SHIELD),
 				new HashSet<>(),
 				KitType.WEAPON,
 				TestData.blackMace),
 			// even though hair is locked, both helms hide hair
 			new AllowCase(
-				ImmutableMap.of(KitType.HAIR, LockStatus.ALL),
+				ImmutableSet.of(KitType.HAIR),
 				ImmutableSet.of(TestData.runeMedHelm),
 				KitType.HEAD,
 				TestData.ironFullHelm),
 			// plague jacket and boxing gloves both hide hands from different slots
 			new AllowCase(
-				ImmutableMap.of(KitType.HANDS, LockStatus.ALL),
+				ImmutableSet.of(KitType.HANDS),
 				ImmutableSet.of(TestData.plagueJacket),
 				KitType.WEAPON,
 				TestData.beachBoxingGloves)
@@ -101,7 +86,7 @@ public class LocksTest extends BaseLayersTest
 	@MethodSource("provideAllows")
 	void allowed(AllowCase c)
 	{
-		c.locks.forEach((key, value) -> locks.set(key, value));
+		c.locks.forEach(slot -> locks.set(slot, true));
 		c.items.forEach(i -> layers.getVirtualModels().getItems().put(i.getSlot(), i));
 		assertTrue(locks.isAllowed(c.slot, c.info));
 		resetData();
@@ -112,84 +97,91 @@ public class LocksTest extends BaseLayersTest
 		return Stream.of(
 			// can't place item in a locked slot
 			new DisallowCase(
-				ImmutableMap.of(KitType.AMULET, LockStatus.ITEM),
+				ImmutableSet.of(KitType.AMULET),
 				new HashSet<>(),
 				KitType.AMULET,
 				TestData.camulet,
 				ImmutableSet.of(KitType.AMULET)),
+			// can't place a kit in a locked slot
+			new DisallowCase(
+				ImmutableSet.of(KitType.LEGS),
+				new HashSet<>(),
+				KitType.LEGS,
+				TestData.flaresLegs,
+				ImmutableSet.of(KitType.LEGS)),
 			// if item is locked, unsetting it isn't allowed
 			new DisallowCase(
-				ImmutableMap.of(KitType.CAPE, LockStatus.ITEM),
+				ImmutableSet.of(KitType.CAPE),
 				ImmutableSet.of(TestData.blueCape),
 				KitType.CAPE,
 				null,
 				ImmutableSet.of(KitType.CAPE)),
 			// if item is locked, changing item to kit isn't allowed
 			new DisallowCase(
-				ImmutableMap.of(KitType.LEGS, LockStatus.ITEM),
+				ImmutableSet.of(KitType.LEGS),
 				ImmutableSet.of(TestData.mimeLegs),
 				KitType.LEGS,
 				TestData.flaresLegs,
 				ImmutableSet.of(KitType.LEGS)),
 			// changing torsos would change the locked arms slot
 			new DisallowCase(
-				ImmutableMap.of(KitType.ARMS, LockStatus.ALL),
+				ImmutableSet.of(KitType.ARMS),
 				ImmutableSet.of(TestData.bronzePlatebody),
 				KitType.TORSO,
 				TestData.studdedBody,
 				ImmutableSet.of(KitType.ARMS)),
 			// removing torso would change both locked slots
 			new DisallowCase(
-				ImmutableMap.of(KitType.ARMS, LockStatus.ALL, KitType.TORSO, LockStatus.ALL),
+				ImmutableSet.of(KitType.ARMS, KitType.TORSO),
 				ImmutableSet.of(TestData.bronzePlatebody),
 				KitType.TORSO,
 				null,
 				ImmutableSet.of(KitType.ARMS, KitType.TORSO)),
 			// gauntlet legs would hide locked boots slot
 			new DisallowCase(
-				ImmutableMap.of(KitType.BOOTS, LockStatus.ITEM),
+				ImmutableSet.of(KitType.BOOTS),
 				ImmutableSet.of(TestData.pinkBoots),
 				KitType.LEGS,
 				TestData.corruptedLegs,
 				ImmutableSet.of(KitType.BOOTS)),
 			// changing shields would change the locked weapon slot
 			new DisallowCase(
-				ImmutableMap.of(KitType.WEAPON, LockStatus.ITEM),
+				ImmutableSet.of(KitType.WEAPON),
 				ImmutableSet.of(TestData.white2hSword),
 				KitType.SHIELD,
 				TestData.gildedKiteshield,
 				ImmutableSet.of(KitType.WEAPON)),
 			// changing jaw would change the locked hair slot, due to helm
 			new DisallowCase(
-				ImmutableMap.of(KitType.HAIR, LockStatus.ALL),
+				ImmutableSet.of(KitType.HAIR),
 				ImmutableSet.of(TestData.ironFullHelm),
 				KitType.JAW,
 				TestData.daliJaw,
 				ImmutableSet.of(KitType.HAIR)),
 			// changing hair would change the locked cape slot
 			new DisallowCase(
-				ImmutableMap.of(KitType.CAPE, LockStatus.ALL),
+				ImmutableSet.of(KitType.CAPE),
 				ImmutableSet.of(TestData.hoodedCloak),
 				KitType.HAIR,
 				TestData.curlsHair,
 				ImmutableSet.of(KitType.CAPE)),
 			// changing hair would change capes, which would change the locked head slot
 			new DisallowCase(
-				ImmutableMap.of(KitType.HEAD, LockStatus.ALL),
+				ImmutableSet.of(KitType.HEAD),
 				ImmutableSet.of(TestData.hoodedCloak),
 				KitType.HAIR,
 				TestData.curlsHair,
 				ImmutableSet.of(KitType.HEAD)),
 			// head slot would technically be unchanged by this, but the cloak hides it and is thus tied to it
 			new DisallowCase(
-				ImmutableMap.of(KitType.HEAD, LockStatus.ALL),
+				ImmutableSet.of(KitType.HEAD),
 				ImmutableSet.of(TestData.hoodedCloak),
 				KitType.CAPE,
 				null,
 				ImmutableSet.of(KitType.HEAD)),
 			// changing gloves would remove torso item and thereby change arms
 			new DisallowCase(
-				ImmutableMap.of(KitType.ARMS, LockStatus.ALL),
+				ImmutableSet.of(KitType.ARMS),
 				ImmutableSet.of(TestData.plagueJacket),
 				KitType.HANDS,
 				TestData.leatherGloves,
@@ -201,7 +193,7 @@ public class LocksTest extends BaseLayersTest
 	@MethodSource("provideDisallows")
 	void disallowed(DisallowCase c)
 	{
-		c.locks.forEach((key, value) -> locks.set(key, value));
+		c.locks.forEach(slot -> locks.set(slot, true));
 		c.items.forEach(i -> layers.getVirtualModels().getItems().put(i.getSlot(), i));
 		assertEquals(c.conflicts, locks.conflictingSlots(c.slot, c.info));
 		resetData();
@@ -212,7 +204,7 @@ public class LocksTest extends BaseLayersTest
 	{
 		for (KitType k : KitType.values())
 		{
-			locks.set(k, null);
+			locks.set(k, false);
 		}
 		for (ColorType c : ColorType.values())
 		{

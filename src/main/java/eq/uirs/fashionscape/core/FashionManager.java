@@ -155,18 +155,7 @@ public class FashionManager
 
 	public boolean isSlotLocked(KitType slot)
 	{
-		return locks.get(slot) != null;
-	}
-
-	public boolean isKitLocked(KitType slot)
-	{
-		return locks.get(slot) == LockStatus.ALL;
-	}
-
-	// Note: this isn't a reliable check for whether an item can occupy this slot, due to other slot interactions
-	public boolean isItemLocked(KitType slot)
-	{
-		return isSlotLocked(slot);
+		return locks.contains(slot);
 	}
 
 	public boolean isColorLocked(ColorType type)
@@ -179,14 +168,9 @@ public class FashionManager
 		return locks.isIcon();
 	}
 
-	public void toggleItemLocked(KitType slot)
+	public void toggleSlotLocked(KitType slot)
 	{
-		locks.toggle(slot, LockStatus.ITEM);
-	}
-
-	public void toggleKitLocked(KitType slot)
-	{
-		locks.toggle(slot, LockStatus.ALL);
+		locks.toggle(slot);
 	}
 
 	public void toggleColorLocked(ColorType type)
@@ -383,7 +367,7 @@ public class FashionManager
 		Diff diff = Diff.empty();
 		if (slot != null)
 		{
-			locks.set(slot, null);
+			locks.set(slot, false);
 			diff = Diff.merge(layers.set(slot, null, false), diff);
 		}
 		if (type != null)
@@ -398,7 +382,7 @@ public class FashionManager
 	// this should only be called from the client thread
 	public void revertSlot(KitType slot)
 	{
-		locks.set(slot, null);
+		locks.set(slot, false);
 		Diff diff = layers.set(slot, null, false);
 		history.append(diff);
 		refreshPlayer();
@@ -426,7 +410,7 @@ public class FashionManager
 	public void hoverOverKit(KitType slot, int kitId)
 	{
 		SlotInfo info = SlotInfo.kit(kitId, slot);
-		if (!isKitLocked(slot))
+		if (!isSlotLocked(slot))
 		{
 			layers.set(slot, info, true);
 			clientThread.invokeLater(this::refreshPlayer);
