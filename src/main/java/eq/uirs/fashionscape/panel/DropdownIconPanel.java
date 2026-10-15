@@ -18,7 +18,6 @@ abstract class DropdownIconPanel extends AbsIconLabelPanel
 {
 	static final int ICON_CORNER_RADIUS = 15;
 
-	protected final JButton lockButton = new JButton();
 	protected final JButton xButton = new JButton();
 	// constrain items in the list of dropdown results
 	protected final JPanel optionsContainer = new JPanel();

@@ -7,7 +7,6 @@ import eq.uirs.fashionscape.core.History;
 import eq.uirs.fashionscape.core.SlotInfo;
 import eq.uirs.fashionscape.core.TestData;
 import eq.uirs.fashionscape.core.layer.Layers;
-import eq.uirs.fashionscape.core.layer.Locks;
 import eq.uirs.fashionscape.core.layer.ModelType;
 import eq.uirs.fashionscape.core.model.ModelInfo;
 import eq.uirs.fashionscape.data.color.ColorType;
@@ -50,7 +49,7 @@ public class LoadoutManagerTest
 	{
 		when(layers.getVirtualModels()).thenReturn(virtual);
 		manager = new LoadoutManager(mock(ClientThread.class), mock(ChatMessageManager.class), layers,
-			mock(Locks.class), mock(History.class), fallbacks);
+			mock(History.class), fallbacks);
 	}
 
 	@Test

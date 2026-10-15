@@ -27,9 +27,7 @@ import java.awt.Insets;
 import javax.inject.Inject;
 import javax.inject.Named;
 import javax.swing.JButton;
-import javax.swing.JMenuItem;
 import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
@@ -195,23 +193,18 @@ public class FashionscapePanel extends PluginPanel
 	public void onLockChanged(LockChanged e)
 	{
 		randomizerPanel.onLockChanged(e);
-		itemsPanel.onLockChanged(e);
-		searchPanel.onLockChanged(e);
-		kitsPanel.onLockChanged(e);
 	}
 
 	@Subscribe
 	public void onIconLockChanged(IconLockChanged e)
 	{
 		randomizerPanel.onIconLockChanged(e);
-		kitsPanel.onIconLockChanged(e);
 	}
 
 	@Subscribe
 	public void onColorLockChanged(ColorLockChanged e)
 	{
 		randomizerPanel.onColorLockChanged(e);
-		kitsPanel.onColorLockChanged(e);
 	}
 
 	@Subscribe
@@ -377,23 +370,14 @@ public class FashionscapePanel extends PluginPanel
 		buttonContainer.add(loadoutsButton, c);
 		c.gridx++;
 
-		JPopupMenu softClearMenu = new JPopupMenu();
-		JMenuItem softClear = new JMenuItem("Soft clear");
-		softClear.addActionListener(e -> clientThread.invokeLater(() -> {
-			fashionManager.clear(false);
-			onLookChanged();
-		}));
-		softClearMenu.add(softClear);
-
 		clear = new JButton(PanelUtil.icon("clear"));
 		clear.setToolTipText("Clear all");
 		clear.addActionListener(e -> clientThread.invokeLater(() -> {
-			fashionManager.clear(true);
+			fashionManager.clear();
 			onLookChanged();
 		}));
 		clear.setFocusPainted(false);
 		clear.addMouseListener(PanelUtil.hoverCursor(this));
-		clear.setComponentPopupMenu(softClearMenu);
 		checkButtonEnabled(clear);
 		buttonContainer.add(clear, c);
 

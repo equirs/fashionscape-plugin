@@ -3,12 +3,9 @@ package eq.uirs.fashionscape.panel;
 import eq.uirs.fashionscape.core.CompositionHelper;
 import eq.uirs.fashionscape.core.FashionManager;
 import eq.uirs.fashionscape.core.event.ColorChanged;
-import eq.uirs.fashionscape.core.event.ColorLockChanged;
 import eq.uirs.fashionscape.core.event.IconChanged;
-import eq.uirs.fashionscape.core.event.IconLockChanged;
 import eq.uirs.fashionscape.core.event.ItemChanged;
 import eq.uirs.fashionscape.core.event.KitChanged;
-import eq.uirs.fashionscape.core.event.LockChanged;
 import eq.uirs.fashionscape.data.color.ColorType;
 import java.awt.BorderLayout;
 import java.awt.GridBagConstraints;
@@ -212,24 +209,9 @@ public class KitsPanel extends JPanel
 		kitPanels.forEach(p -> p.onColorChanged(e));
 	}
 
-	void onLockChanged(LockChanged e)
-	{
-		kitPanels.forEach(p -> p.onLockChanged(e));
-	}
-
-	void onColorLockChanged(ColorLockChanged e)
-	{
-		kitPanels.forEach(p -> p.onColorLockChanged(e));
-	}
-
 	void onIconChanged(IconChanged e)
 	{
 		jawIconPanel.onIconChanged(e);
-	}
-
-	void onIconLockChanged(IconLockChanged e)
-	{
-		jawIconPanel.onIconLockChanged(e);
 	}
 
 	// returns null if gender cannot be determined

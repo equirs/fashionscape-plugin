@@ -2,9 +2,7 @@ package eq.uirs.fashionscape.core;
 
 import eq.uirs.fashionscape.core.event.HistoryChanged;
 import eq.uirs.fashionscape.core.layer.Layers;
-import eq.uirs.fashionscape.core.layer.Locks;
 import eq.uirs.fashionscape.data.color.ColorType;
-import eq.uirs.fashionscape.data.kit.JawIcon;
 import java.util.LinkedList;
 import java.util.Objects;
 import javax.inject.Inject;
@@ -22,10 +20,9 @@ import net.runelite.client.eventbus.EventBus;
 @Slf4j
 public class History
 {
-	private static final int MAX_LIST_SIZE = 10;
+	private static final int MAX_LIST_SIZE = 20;
 
 	private final Layers layers;
-	private final Locks locks;
 	private final EventBus eventBus;
 
 	private final LinkedList<Diff> undoHistory = new LinkedList<>();
@@ -131,8 +128,8 @@ public class History
 		{
 			// outSlots may not contain this slot, but even if not, inSlots may have changed
 			SlotInfo info = diff.outSlots.get(slot);
-			// put whatever went out back if it's different from inSlot (and if locks allow)
-			if (!Objects.equals(info, diff.inSlots.get(slot)) && locks.isAllowed(slot, info))
+			// put whatever went out back if it's different from inSlot
+			if (!Objects.equals(info, diff.inSlots.get(slot)))
 			{
 				result = Diff.merge(layers.set(slot, info, false), result);
 			}
@@ -140,18 +137,13 @@ public class History
 		for (ColorType type : ColorType.values())
 		{
 			Integer colorId = diff.outColors.get(type);
-			// put the colorId back if it's different from inColor and if unlocked
-			if (!Objects.equals(colorId, diff.inColors.get(type)) && !locks.getColor(type))
+			// put the colorId back if it's different from inColor
+			if (!Objects.equals(colorId, diff.inColors.get(type)))
 			{
 				result = Diff.merge(layers.setColor(type, colorId, false), result);
 			}
 		}
-		JawIcon icon = diff.outIcon;
-		if (!locks.isIcon())
-		{
-			result = Diff.merge(layers.setIcon(icon, false), result);
-		}
-		return result;
+		return Diff.merge(layers.setIcon(diff.outIcon, false), result);
 	}
 }
 

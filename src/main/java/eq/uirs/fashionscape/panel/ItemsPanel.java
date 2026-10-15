@@ -4,7 +4,6 @@ import eq.uirs.fashionscape.core.FashionManager;
 import eq.uirs.fashionscape.core.WeaponAnimMismatch;
 import eq.uirs.fashionscape.core.event.ItemChanged;
 import eq.uirs.fashionscape.core.event.KnownKitChanged;
-import eq.uirs.fashionscape.core.event.LockChanged;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
@@ -184,11 +183,6 @@ class ItemsPanel extends JPanel
 	void onItemChanged(ItemChanged e)
 	{
 		itemPanels.forEach(p -> p.onItemChanged(e));
-	}
-
-	void onLockChanged(LockChanged e)
-	{
-		itemPanels.forEach(p -> p.onLockChanged(e));
 	}
 
 	void onKnownKitChanged(KnownKitChanged e)

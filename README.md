@@ -41,13 +41,10 @@ The panel has a row of button controls, and below it, three tabs: items, base, a
 The buttons are, in order from left to right:
 
 * Undo and redo last action (these are only enabled if you can perform them)
-* A randomizer button that randomly assigns models to all your unlocked slots. The randomizer has an
-  "intelligence" setting in the plugin config, which, when set to anything other than `NONE`, will utilize the colour
-  matching algorithm to promote a more cohesive look.
+* A randomizer button, which opens the randomizer panel under the buttons (see "Randomizer" below).
 * A loadouts button, which opens your saved loadouts over the tabs (see "Loadouts" below). It stays
   highlighted while the view is open.
-* Clear button, which undoes everything you're wearing with the plugin, **including** locked slots. If you want to erase
-  everything *except* locked slots, there's a right-click option to soft clear.
+* Clear button, which undoes everything you're wearing with the plugin.
 
 #### Items tab
 
@@ -55,10 +52,10 @@ The buttons are, in order from left to right:
 
 "Items" shows every item you're wearing via the plugin. Note that certain slots, like ammo, are not shown because no
 items equipped in those slots change your appearance. Each item shows an icon that can be clicked to bring up a search
-for new items in that slot. You can also "lock" and clear out each slot with the controls on the right (see
-"lock mechanics" for more on locks). If nothing is set in a slot, it will display **"Not set"**, and you will see
-whatever your character is actually wearing in-game. If you'd like to override what you're wearing to display nothing,
-this is possible by selecting **"Nothing"** in the search results (note: this is only possible for certain item slots).
+for new items in that slot. You can also clear out each slot with the "x" button on the right. If nothing is set in a
+slot, it will display **"Not set"**, and you will see whatever your character is actually wearing in-game. If you'd like
+to override what you're wearing to display nothing, this is possible by selecting **"Nothing"** in the search results
+(note: this is only possible for certain item slots).
 
 #### Base tab
 
@@ -87,7 +84,7 @@ The results will update as you type.
 The two buttons under the search bar show and hide the **slots** and **filters** sections. The slots button shows
 which slot you're browsing. The filters button shows how many filters are active.
 
-* Slots: pick an equipment slot, or "all" to search every slot. Locked slots show a lock badge.
+* Slots: pick an equipment slot, or "all" to search every slot.
 * Filters: membership, has combat stats, tradeable (on the Grand Exchange), and value. For GE price or high alch
   value, enter a min and/or max, such as `10k` or `1.5m`. "Reset filters" sets every filter back to "any".
   Filters are saved between sessions.
@@ -95,8 +92,7 @@ which slot you're browsing. The filters button shows how many filters are active
 Leaving the search bar empty shows every result for the selected slot. Searching an exact item ID always shows that
 item, regardless of slot / filters. Hovering over an item will show a preview of what it looks like on your character.
 When clicked, the item will update and will display as part of your outfit. If the item is already worn, clicking it
-again removes it. If you have locks enabled, the result text will appear grey instead of white, and hovering over the
-result shows a tooltip indicating which locked slots are preventing you from equipping the item.
+again removes it.
 
 There are four sorting options:
 
@@ -112,7 +108,7 @@ There are four sorting options:
 Changes you make within the plugin can be stored as loadouts. These are saved to your RuneLite config.
 
 * "+" saves your current look as a new loadout.
-* Click a loadout to apply it. Applying clears your locks. Like other changes, you can undo applying a loadout.
+* Click a loadout to apply it. Like other changes, you can undo applying a loadout.
 * The arrows and "x" in the top right reorder and delete loadouts. Reordering is only an option in "Custom"
   sort.
 * **Right-click** a loadout to update it with your current look, rename it, or copy it to the clipboard.
@@ -123,24 +119,30 @@ Changes you make within the plugin can be stored as loadouts. These are saved to
 Each loadout shows some item icons, or base model names if it contains no items. A bar along the bottom shows any
 colours you've set. Base models saved on a differently-gendered character are converted when they're applied.
 
-#### Lock mechanics
+#### Randomizer
 
-You can "lock" individual slots with the lock icon next to the x button for each slot in the "items" and "base" panels
-(some base slots have two locks: model and colour, in that order, with the colour lock matching the current slot
-colour). This prevents that slot from being cleared by the randomizer and the undo/redo function. Clicking the lock
-again will unlock it. The locking feature is designed to work with the randomizer: as you find pieces that work
-together, you can lock them and randomize the remaining slots. Note that locking a base model will always lock the
-corresponding item slot, and unlocking an item slot will always unlock the base model. However, you can be in a state
-where the item slot is locked while the base slot is unlocked.
+The randomizer button opens a panel under the top buttons. **"Randomize"** gives each unlocked slot a random item or
+base model, and shuffles your unlocked colours.
+
+The randomizer only picks items that are shown for your search filters. For example, set the membership filter to f2p to
+randomize only free-to-play items. While any filter is active, a line under "Randomize" shows how many filters you've
+set. Click it to open the filters.
+
+**Locks** keep parts of your look as they are when you randomize. Click "Locks" to expand the menu:
+
+* Slot locks: one toggle per slot. Locked toggles show a lock in the corner.
+* Colour locks: one swatch per colour, filled with your current colour.
+* The "x" at the end of each row unlocks everything in that row.
+
+Locks only affect the randomizer. You can still change, clear, or undo locked slots yourself. Locks reset when you
+restart the client.
 
 <details>
   <summary>Neat things you can do with locks:</summary>
 
 * Lock the shield slot and randomize with weapons unlocked. All weapon results will be one-handed.
-* Lock your player's hair/beard with the head item unlocked and randomize. All the head slot results will not obscure
-  your hair and/or beard. A similar approach can be used on the player's arms model and the torso item slot.
-* Lock the empty torso, legs, and/or boots item slots while leaving the base models unlocked. The randomizer will now
-  scramble your base models for those slots.
+* Lock your player's hair/beard and randomize. All the head slot results will leave your hair and/or beard showing. A
+  similar approach works for the arms slot and torso items.
 
 </details>
 
@@ -153,9 +155,6 @@ this feature can be toggled off.
 The randomizer has a few **"intelligence"** settings. Higher intelligence means the randomizer results will yield items
 that are similar in colour. Lower intelligence settings are computationally faster. "Cursed" attempts to create the most
 mismatched results in terms of colour scoring.
-
-The randomizer only picks items that pass the search tab's filters. For example, set the membership filter to f2p to
-randomize only free-to-play items.
 
 ## FAQ
 

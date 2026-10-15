@@ -55,7 +55,6 @@ public class FashionManager
 	@Getter
 	private final Layers layers;
 
-	@Getter
 	private final Locks locks;
 
 	private final History history;
@@ -379,12 +378,10 @@ public class FashionManager
 		Diff diff = Diff.empty();
 		if (slot != null)
 		{
-			locks.set(slot, false);
 			diff = Diff.merge(layers.set(slot, null, false), diff);
 		}
 		if (type != null)
 		{
-			locks.set(type, false);
 			diff = Diff.merge(layers.setColor(type, null, false), diff);
 		}
 		history.append(diff);
@@ -394,7 +391,6 @@ public class FashionManager
 	// this should only be called from the client thread
 	public void revertSlot(KitType slot)
 	{
-		locks.set(slot, false);
 		Diff diff = layers.set(slot, null, false);
 		history.append(diff);
 		refreshPlayer();
@@ -403,7 +399,6 @@ public class FashionManager
 	// this should only be called from the client thread
 	public void revertIcon()
 	{
-		locks.setIcon(false);
 		Diff diff = layers.setIcon(null, false);
 		history.append(diff);
 		refreshPlayer();
@@ -412,21 +407,14 @@ public class FashionManager
 	public void hoverOverItem(KitType slot, int itemId)
 	{
 		SlotInfo info = itemId < 0 ? SlotInfo.nothing(slot) : SlotInfo.lookUp(itemId + ITEM_OFFSET, slot);
-		if (locks.isAllowed(slot, info))
-		{
-			layers.set(slot, info, true);
-			clientThread.invokeLater(this::refreshPlayer);
-		}
+		layers.set(slot, info, true);
+		clientThread.invokeLater(this::refreshPlayer);
 	}
 
 	public void hoverOverKit(KitType slot, int kitId)
 	{
-		SlotInfo info = SlotInfo.kit(kitId, slot);
-		if (!isSlotLocked(slot))
-		{
-			layers.set(slot, info, true);
-			clientThread.invokeLater(this::refreshPlayer);
-		}
+		layers.set(slot, SlotInfo.kit(kitId, slot), true);
+		clientThread.invokeLater(this::refreshPlayer);
 	}
 
 	public void hoverOverColor(ColorType type, Integer colorId)
@@ -445,10 +433,6 @@ public class FashionManager
 	{
 		SlotInfo info = itemId < 0 ?
 			SlotInfo.nothing(slot) : SlotInfo.lookUp(itemId + ITEM_OFFSET, slot);
-		if (!locks.isAllowed(slot, info))
-		{
-			return;
-		}
 		layers.resetPreview();
 		SlotInfo existing = layers.getVirtualModels().getItems().get(slot);
 		// if re-selecting, clear the virtual slot
@@ -461,10 +445,6 @@ public class FashionManager
 	public void hoverSelectKit(KitType slot, int kitId)
 	{
 		SlotInfo info = SlotInfo.kit(kitId, slot);
-		if (!locks.isAllowed(slot, info))
-		{
-			return;
-		}
 		layers.resetPreview();
 		Integer existingId = layers.getVirtualModels().getKits().get(slot);
 		// if re-selecting, clear the virtual slot
@@ -476,10 +456,6 @@ public class FashionManager
 
 	public void hoverSelectColor(ColorType type, Integer colorId)
 	{
-		if (locks.getColor(type))
-		{
-			return;
-		}
 		layers.resetPreview();
 		Integer existingId = layers.getVirtualModels().getColors().get(type);
 		// if re-selecting, clear the virtual color
@@ -491,10 +467,6 @@ public class FashionManager
 
 	public void hoverSelectIcon(JawIcon icon)
 	{
-		if (locks.isIcon())
-		{
-			return;
-		}
 		layers.resetPreview();
 		JawIcon existingIcon = layers.getVirtualModels().getIcon();
 		// if re-selecting, clear the virtual icon
@@ -510,9 +482,9 @@ public class FashionManager
 		clientThread.invokeLater(this::refreshPlayer);
 	}
 
-	public void clear(boolean removeLocks)
+	public void clear()
 	{
-		Diff diff = revertVirtualModels(removeLocks);
+		Diff diff = revertVirtualModels();
 		history.append(diff);
 		refreshPlayer();
 	}
@@ -536,35 +508,19 @@ public class FashionManager
 	}
 
 	/**
-	 * Reverts all item/kit slots, colors, and icon.
-	 * Unless `removeLocks` is true, locked slots will remain.
-	 * This can only be called on the client thread.
+	 * Reverts all item/kit slots, colors, and icon. This can only be called on the client thread.
 	 */
-	private Diff revertVirtualModels(boolean removeLocks)
+	private Diff revertVirtualModels()
 	{
-		if (removeLocks)
-		{
-			locks.clear();
-		}
 		Diff diff = Diff.empty();
 		for (KitType slot : KitType.values())
 		{
-			if (locks.isAllowed(slot, null))
-			{
-				diff = Diff.merge(layers.set(slot, null, false), diff);
-			}
+			diff = Diff.merge(layers.set(slot, null, false), diff);
 		}
 		for (ColorType type : ColorType.values())
 		{
-			if (!locks.getColor(type))
-			{
-				diff = Diff.merge(layers.setColor(type, null, false), diff);
-			}
+			diff = Diff.merge(layers.setColor(type, null, false), diff);
 		}
-		if (!locks.isIcon())
-		{
-			diff = Diff.merge(layers.setIcon(null, false), diff);
-		}
-		return diff;
+		return Diff.merge(layers.setIcon(null, false), diff);
 	}
 }

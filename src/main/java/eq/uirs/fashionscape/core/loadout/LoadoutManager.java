@@ -7,7 +7,6 @@ import eq.uirs.fashionscape.core.FashionManager;
 import eq.uirs.fashionscape.core.History;
 import eq.uirs.fashionscape.core.SlotInfo;
 import eq.uirs.fashionscape.core.layer.Layers;
-import eq.uirs.fashionscape.core.layer.Locks;
 import eq.uirs.fashionscape.core.model.ModelInfo;
 import eq.uirs.fashionscape.core.utils.KitUtil;
 import eq.uirs.fashionscape.data.color.ColorType;
@@ -44,7 +43,6 @@ public class LoadoutManager
 	private final ChatMessageManager chatMessageManager;
 
 	private final Layers layers;
-	private final Locks locks;
 	private final History history;
 	private final Fallbacks fallbacks;
 
@@ -106,19 +104,18 @@ public class LoadoutManager
 	}
 
 	/**
-	 * Replaces virtual models with this loadout. Clears the user's locks.
+	 * Replaces virtual models with this loadout
 	 */
 	public void apply(Loadout loadout)
 	{
 		clientThread.invokeLater(() -> {
 			layers.resetPreview();
-			locks.clear();
 			history.append(write(loadout, false));
 		});
 	}
 
 	/**
-	 * Shows the loadout in place of the virtual models until the preview is reset. Ignores locks, like applying does.
+	 * Shows the loadout in place of the virtual models until the preview is reset
 	 */
 	public void preview(Loadout loadout)
 	{

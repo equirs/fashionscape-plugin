@@ -24,7 +24,7 @@ import net.runelite.api.kit.KitType;
 import net.runelite.client.eventbus.EventBus;
 
 /**
- * Stores info about item+kit slots, color ids, and jaw icons that the user does not want to change.
+ * Collection of slots + colors + jaw icon, which the randomizer will leave alone
  */
 @Singleton
 @Slf4j
@@ -97,13 +97,6 @@ public class Locks
 	public void toggleIcon()
 	{
 		setIcon(!icon);
-	}
-
-	public void clear()
-	{
-		clearSlots();
-		clearColors();
-		setIcon(false);
 	}
 
 	public void clearSlots()

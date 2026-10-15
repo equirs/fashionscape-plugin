@@ -1,7 +1,5 @@
 package eq.uirs.fashionscape.panel.search;
 
-import eq.uirs.fashionscape.core.FashionManager;
-import eq.uirs.fashionscape.core.event.LockChanged;
 import eq.uirs.fashionscape.core.filter.ItemFilters;
 import eq.uirs.fashionscape.core.filter.Membership;
 import eq.uirs.fashionscape.core.filter.TriState;
@@ -64,7 +62,7 @@ class FilterPanel extends JPanel
 	// true while controls are updated programmatically, so listeners don't report changes
 	private boolean syncing;
 
-	FilterPanel(FashionManager fashionManager, ExpandedSections sections, ItemFilters initialFilters,
+	FilterPanel(ExpandedSections sections, ItemFilters initialFilters,
 				Consumer<KitType> onSlotChange, Consumer<ItemFilters> onFiltersChange)
 	{
 		this.filters = initialFilters;
@@ -79,7 +77,7 @@ class FilterPanel extends JPanel
 		add(slotSection, BorderLayout.NORTH);
 		add(filterSection, BorderLayout.CENTER);
 
-		slotTabs = new SlotTabs(fashionManager, this::setSlot);
+		slotTabs = new SlotTabs(this::setSlot);
 		slotTabs.setBackground(BACKGROUND);
 		slotSection.add(slotTabs, BorderLayout.CENTER);
 
@@ -107,11 +105,6 @@ class FilterPanel extends JPanel
 	void selectSlot(@Nullable KitType slot)
 	{
 		slotTabs.selectSlot(slot);
-	}
-
-	void onLockChanged(LockChanged e)
-	{
-		slotTabs.onLockChanged(e);
 	}
 
 	void expandFilters()

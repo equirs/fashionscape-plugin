@@ -3,7 +3,6 @@ package eq.uirs.fashionscape.panel.search;
 import com.google.common.base.Strings;
 import eq.uirs.fashionscape.FashionscapeConfig;
 import eq.uirs.fashionscape.core.FashionManager;
-import eq.uirs.fashionscape.core.event.LockChanged;
 import eq.uirs.fashionscape.core.filter.FilterStore;
 import eq.uirs.fashionscape.core.filter.ItemFilters;
 import eq.uirs.fashionscape.panel.ExpandedSections;
@@ -141,7 +140,7 @@ public class SearchPanel extends JPanel
 		cardLayout.show(centerPanel, ERROR_PANEL);
 
 		// selects the "all" slot initially, which runs the first search
-		filterPanel = new FilterPanel(fashionManager, expandedSections, filterStore.get(), this::onSlotChanged,
+		filterPanel = new FilterPanel(expandedSections, filterStore.get(), this::onSlotChanged,
 			this::onFiltersChanged);
 		infoWrapper.add(createResetFiltersRow(), BorderLayout.CENTER);
 
@@ -182,11 +181,6 @@ public class SearchPanel extends JPanel
 		add(centerPanel, BorderLayout.CENTER);
 
 		SwingUtilities.invokeLater(searchBar::requestFocusInWindow);
-	}
-
-	public void onLockChanged(LockChanged e)
-	{
-		filterPanel.onLockChanged(e);
 	}
 
 	private JComboBox<SortBy> createSortBox(FashionscapeConfig config)

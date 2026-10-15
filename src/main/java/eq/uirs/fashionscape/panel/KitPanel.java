@@ -3,10 +3,8 @@ package eq.uirs.fashionscape.panel;
 import eq.uirs.fashionscape.core.FashionManager;
 import eq.uirs.fashionscape.core.SlotInfo;
 import eq.uirs.fashionscape.core.event.ColorChanged;
-import eq.uirs.fashionscape.core.event.ColorLockChanged;
 import eq.uirs.fashionscape.core.event.ItemChanged;
 import eq.uirs.fashionscape.core.event.KitChanged;
-import eq.uirs.fashionscape.core.event.LockChanged;
 import eq.uirs.fashionscape.core.layer.ModelType;
 import eq.uirs.fashionscape.core.utils.KitUtil;
 import eq.uirs.fashionscape.data.color.ColorType;
@@ -30,8 +28,6 @@ import java.util.Map;
 import java.util.Objects;
 import javax.annotation.Nullable;
 import javax.swing.BorderFactory;
-import javax.swing.ImageIcon;
-import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.Border;
@@ -65,10 +61,7 @@ public class KitPanel extends DropdownIconPanel
 
 	private final Map<Integer, Colorable> colorMap = new HashMap<>();
 
-	private final JButton lockColorButton = new JButton();
 	private final List<Kit> allKits = new ArrayList<>();
-
-	private Color color;
 
 	public KitPanel(FashionManager fashionManager, @Nullable ColorType type, @Nullable KitType slot,
 					KitColorOpener kitColorOpener, BufferedImage image, ClientThread clientThread)
@@ -93,8 +86,7 @@ public class KitPanel extends DropdownIconPanel
 		highlightPanels.add(rightPanel);
 		rightPanel.add(label, BorderLayout.CENTER);
 
-		int cols = type != null && slot != null ? 3 : 2;
-		JPanel buttons = new JPanel(new GridLayout(1, cols, 2, 0));
+		JPanel buttons = new JPanel(new GridLayout(1, 1));
 		buttons.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 
 		if (slot != null)
@@ -102,9 +94,6 @@ public class KitPanel extends DropdownIconPanel
 			allKits.clear();
 			allKits.addAll(Arrays.asList(Kit.allInSlot(slot, false)));
 			setIcon(icon, image);
-			configureButton(lockButton);
-			lockButton.addActionListener(e -> fashionManager.toggleSlotLocked(slot));
-			buttons.add(lockButton);
 		}
 		else if (type != null)
 		{
@@ -112,13 +101,7 @@ public class KitPanel extends DropdownIconPanel
 			setIcon(icon, colorImage);
 		}
 
-		if (type != null)
-		{
-			configureButton(lockColorButton);
-			lockColorButton.addActionListener(e -> fashionManager.toggleColorLocked(type));
-			buttons.add(lockColorButton);
-		}
-		else
+		if (type == null)
 		{
 			icon.setBorder(new RoundedBorder(ColorScheme.LIGHT_GRAY_COLOR, ICON_CORNER_RADIUS));
 		}
@@ -174,22 +157,6 @@ public class KitPanel extends DropdownIconPanel
 		}
 	}
 
-	void onLockChanged(LockChanged e)
-	{
-		if (Objects.equals(slot, e.getSlot()))
-		{
-			updateLockButton();
-		}
-	}
-
-	void onColorLockChanged(ColorLockChanged e)
-	{
-		if (Objects.equals(type, e.getType()))
-		{
-			updateColorLockButton();
-		}
-	}
-
 	private void refreshData()
 	{
 		if (slot != null)
@@ -202,8 +169,6 @@ public class KitPanel extends DropdownIconPanel
 		}
 		setIconColor();
 		setIconTooltip();
-		updateLockButton();
-		updateColorLockButton();
 		updateXButton();
 		// icon image for kits is never updated
 	}
@@ -313,11 +278,8 @@ public class KitPanel extends DropdownIconPanel
 			@Override
 			public void mouseEntered(MouseEvent e)
 			{
-				if (!fashionManager.isColorLocked(type))
-				{
-					setCursor(new Cursor(Cursor.HAND_CURSOR));
-					fashionManager.hoverOverColor(type, colorable.getColorId(type));
-				}
+				setCursor(new Cursor(Cursor.HAND_CURSOR));
+				fashionManager.hoverOverColor(type, colorable.getColorId(type));
 			}
 
 			@Override
@@ -346,11 +308,8 @@ public class KitPanel extends DropdownIconPanel
 			@Override
 			public void mouseEntered(MouseEvent e)
 			{
-				if (!fashionManager.isSlotLocked(slot))
-				{
-					setCursor(new Cursor(Cursor.HAND_CURSOR));
-					fashionManager.hoverOverKit(slot, kitId);
-				}
+				setCursor(new Cursor(Cursor.HAND_CURSOR));
+				fashionManager.hoverOverKit(slot, kitId);
 			}
 
 			@Override
@@ -411,7 +370,7 @@ public class KitPanel extends DropdownIconPanel
 
 	private void setIconColor()
 	{
-		color = ColorScheme.LIGHT_GRAY_COLOR;
+		Color color = ColorScheme.LIGHT_GRAY_COLOR;
 		Integer colorId = fashionManager.virtualColorIdFor(type);
 		if (colorId != null)
 		{
@@ -423,7 +382,6 @@ public class KitPanel extends DropdownIconPanel
 		}
 		Border border = new RoundedBorder(color, ICON_CORNER_RADIUS);
 		icon.setBorder(border);
-		updateColorLockButton();
 	}
 
 	private void setIconTooltip()
@@ -454,29 +412,6 @@ public class KitPanel extends DropdownIconPanel
 		icon.setToolTipText(sb.toString());
 	}
 
-	private void updateLockButton()
-	{
-		if (slot != null)
-		{
-			PanelUtil.applyLockButton(lockButton, fashionManager.isSlotLocked(slot),
-				slot.name().toLowerCase() + " slot");
-		}
-	}
-
-	private void updateColorLockButton()
-	{
-		if (type != null)
-		{
-			boolean locked = fashionManager.isColorLocked(type);
-			String lockStr = locked ? "lock" : "unlock";
-			BufferedImage lockIcon = ImageUtil.loadImageResource(this.getClass(), lockStr + ".png");
-			lockIcon = fillImage(lockIcon, color, 50);
-			lockColorButton.setIcon(new ImageIcon(lockIcon));
-			String action = locked ? "Unlock" : "Lock";
-			lockColorButton.setToolTipText(action + " " + type.name().toLowerCase() + " colour");
-		}
-	}
-
 	private void updateXButton()
 	{
 		Integer colorId = fashionManager.virtualColorIdFor(type);
@@ -486,26 +421,5 @@ public class KitPanel extends DropdownIconPanel
 			slot.name().toLowerCase() + " slot" :
 			type != null ? type.name().toLowerCase() + " colour" : "";
 		xButton.setToolTipText("Clear " + text);
-	}
-
-	// copied from ImageUtil, modified to allow for alpha threshold
-	public BufferedImage fillImage(final BufferedImage image, final Color color, int alphaThreshold)
-	{
-		final BufferedImage filledImage = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
-		for (int x = 0; x < filledImage.getWidth(); x++)
-		{
-			for (int y = 0; y < filledImage.getHeight(); y++)
-			{
-				int pixel = image.getRGB(x, y);
-				int a = pixel >>> 24;
-				if (a < alphaThreshold)
-				{
-					continue;
-				}
-
-				filledImage.setRGB(x, y, color.getRGB());
-			}
-		}
-		return filledImage;
 	}
 }

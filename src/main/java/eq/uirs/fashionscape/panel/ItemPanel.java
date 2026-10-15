@@ -3,7 +3,6 @@ package eq.uirs.fashionscape.panel;
 import eq.uirs.fashionscape.core.FashionManager;
 import eq.uirs.fashionscape.core.SlotInfo;
 import eq.uirs.fashionscape.core.event.ItemChanged;
-import eq.uirs.fashionscape.core.event.LockChanged;
 import eq.uirs.fashionscape.core.layer.ModelType;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -34,7 +33,6 @@ class ItemPanel extends AbsItemPanel
 
 	private final KitType slot;
 	private final FashionManager fashionManager;
-	private final JButton lockButton;
 	private final JButton xButton;
 	private final SearchOpener searchOpener;
 	private MouseAdapter mouseAdapter = null;
@@ -56,13 +54,8 @@ class ItemPanel extends AbsItemPanel
 		highlightPanels.add(rightPanel);
 		rightPanel.setInheritsPopupMenu(true);
 		rightPanel.add(label, BorderLayout.CENTER);
-		JPanel buttons = new JPanel(new GridLayout(1, 2, 2, 0));
+		JPanel buttons = new JPanel(new GridLayout(1, 1));
 		buttons.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-
-		lockButton = new JButton();
-		configureButton(lockButton, ICON_SIZE);
-		lockButton.addActionListener(e -> fashionManager.toggleSlotLocked(slot));
-		buttons.add(lockButton);
 
 		xButton = new JButton();
 		configureButton(xButton, ICON_SIZE);
@@ -88,19 +81,10 @@ class ItemPanel extends AbsItemPanel
 		}
 	}
 
-	void onLockChanged(LockChanged e)
-	{
-		if (e.getSlot() == slot)
-		{
-			updateLockButton();
-		}
-	}
-
 	private void refreshData()
 	{
 		updateItem();
 		updateXButton();
-		updateLockButton();
 	}
 
 	private void updateItem()
@@ -123,12 +107,6 @@ class ItemPanel extends AbsItemPanel
 		icon.removeMouseListener(hoverAdapter);
 		hoverAdapter = PanelUtil.hoverCursor(this);
 		icon.addMouseListener(hoverAdapter);
-	}
-
-	void updateLockButton()
-	{
-		PanelUtil.applyLockButton(lockButton, fashionManager.isSlotLocked(slot),
-			slot.name().toLowerCase() + " slot");
 	}
 
 	void updateXButton()

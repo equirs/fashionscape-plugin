@@ -2,7 +2,6 @@ package eq.uirs.fashionscape.panel;
 
 import eq.uirs.fashionscape.core.FashionManager;
 import eq.uirs.fashionscape.core.event.IconChanged;
-import eq.uirs.fashionscape.core.event.IconLockChanged;
 import eq.uirs.fashionscape.core.layer.ModelType;
 import eq.uirs.fashionscape.data.kit.JawIcon;
 import java.awt.BorderLayout;
@@ -48,15 +47,11 @@ public class JawIconPanel extends DropdownIconPanel
 		highlightPanels.add(rightPanel);
 		rightPanel.add(label, BorderLayout.CENTER);
 
-		JPanel buttons = new JPanel(new GridLayout(1, 2, 2, 0));
+		JPanel buttons = new JPanel(new GridLayout(1, 1));
 		buttons.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 
 		setIcon(icon, image);
 		icon.setBorder(new RoundedBorder(ColorScheme.LIGHT_GRAY_COLOR, ICON_CORNER_RADIUS));
-
-		configureButton(lockButton);
-		lockButton.addActionListener(e -> fashionManager.toggleIconLocked());
-		buttons.add(lockButton);
 
 		configureButton(xButton);
 		xButton.setIcon(PanelUtil.icon("x"));
@@ -81,17 +76,11 @@ public class JawIconPanel extends DropdownIconPanel
 		}
 	}
 
-	void onIconLockChanged(IconLockChanged e)
-	{
-		updateLockButton();
-	}
-
 	private void refreshData()
 	{
 		setIconName();
 		updateIconImage();
 		setIconTooltip();
-		updateLockButton();
 		updateXButton();
 	}
 
@@ -154,11 +143,8 @@ public class JawIconPanel extends DropdownIconPanel
 			@Override
 			public void mouseEntered(MouseEvent e)
 			{
-				if (!fashionManager.isIconLocked())
-				{
-					setCursor(new Cursor(Cursor.HAND_CURSOR));
-					fashionManager.hoverOverIcon(jawIcon);
-				}
+				setCursor(new Cursor(Cursor.HAND_CURSOR));
+				fashionManager.hoverOverIcon(jawIcon);
 			}
 
 			@Override
@@ -225,11 +211,6 @@ public class JawIconPanel extends DropdownIconPanel
 		JawIcon jawIcon = fashionManager.virtualIcon();
 		xButton.setEnabled(jawIcon != null);
 		xButton.setToolTipText("Clear icon");
-	}
-
-	private void updateLockButton()
-	{
-		PanelUtil.applyLockButton(lockButton, fashionManager.isIconLocked(), "icon");
 	}
 
 	private void setIconTooltip()

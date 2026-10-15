@@ -49,11 +49,11 @@ public class HistoryTest extends BaseLayersTest
 	@Test
 	void historyReachesMaxSize()
 	{
-		for (int i = 0; i < 12; i++)
+		for (int i = 0; i < 22; i++)
 		{
 			history.append(colorDiff(i, i + 1));
 		}
-		assertEquals(10, history.undoSize());
+		assertEquals(20, history.undoSize());
 	}
 
 	@Test

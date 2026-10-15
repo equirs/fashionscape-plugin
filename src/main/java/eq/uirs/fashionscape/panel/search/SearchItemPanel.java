@@ -1,7 +1,6 @@
 package eq.uirs.fashionscape.panel.search;
 
 import eq.uirs.fashionscape.core.FashionManager;
-import eq.uirs.fashionscape.core.SlotInfo;
 import eq.uirs.fashionscape.panel.AbsItemPanel;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -13,8 +12,6 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.text.DecimalFormat;
 import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -37,7 +34,6 @@ class SearchItemPanel extends AbsItemPanel
 
 	private final FashionManager fashionManager;
 	private final KitType slot;
-	private final SlotInfo slotInfo;
 
 	public SearchItemPanel(SearchResult result, BufferedImage icon, ItemManager itemManager,
 						   FashionManager fashionManager, ClientThread clientThread,
@@ -49,17 +45,12 @@ class SearchItemPanel extends AbsItemPanel
 		this.itemId = itemId;
 		this.fashionManager = fashionManager;
 		this.slot = slot;
-		this.slotInfo = SlotInfo.lookUp(itemId + FashionManager.ITEM_OFFSET, slot);
 
 		MouseAdapter itemPanelMouseListener = new MouseAdapter()
 		{
 			@Override
 			public void mouseEntered(MouseEvent e)
 			{
-				if (!fashionManager.getLocks().isAllowed(slot, slotInfo))
-				{
-					return;
-				}
 				for (JPanel panel : highlightPanels)
 				{
 					matchComponentBackground(panel, ColorScheme.DARK_GRAY_HOVER_COLOR);
@@ -82,7 +73,7 @@ class SearchItemPanel extends AbsItemPanel
 			@Override
 			public void mouseReleased(MouseEvent e)
 			{
-				if (!SwingUtilities.isLeftMouseButton(e) || !fashionManager.getLocks().isAllowed(slot, slotInfo))
+				if (!SwingUtilities.isLeftMouseButton(e))
 				{
 					return;
 				}
@@ -122,33 +113,13 @@ class SearchItemPanel extends AbsItemPanel
 	}
 
 	/**
-	 * Updates the selection highlight and lock tooltip to match the current outfit
+	 * Updates the selection highlight to match the current outfit
 	 */
 	void refreshState()
 	{
 		for (JPanel panel : highlightPanels)
 		{
 			matchComponentBackground(panel, defaultBackgroundColor());
-		}
-		checkLockTooltip();
-	}
-
-	private void checkLockTooltip()
-	{
-		Set<KitType> conflicts = fashionManager.getLocks().conflictingSlots(slot, slotInfo);
-		if (conflicts.isEmpty())
-		{
-			setToolTipText(null);
-			label.setForeground(Color.WHITE);
-		}
-		else
-		{
-			String conflictString = conflicts.stream().sorted()
-				.map(KitType::name)
-				.map(String::toLowerCase)
-				.collect(Collectors.joining(", "));
-			setToolTipText("some locked slots prevent this change: " + conflictString);
-			label.setForeground(Color.GRAY);
 		}
 	}
 
