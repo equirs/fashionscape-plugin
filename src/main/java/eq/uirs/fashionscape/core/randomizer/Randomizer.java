@@ -1,7 +1,6 @@
 package eq.uirs.fashionscape.core.randomizer;
 
 import com.google.common.annotations.VisibleForTesting;
-import eq.uirs.fashionscape.FashionscapeConfig;
 import eq.uirs.fashionscape.colors.ColorScorer;
 import eq.uirs.fashionscape.core.Diff;
 import eq.uirs.fashionscape.core.Exclusions;
@@ -47,12 +46,12 @@ public class Randomizer
 {
 	private final Layers layers;
 	private final Locks locks;
-	private final FashionscapeConfig config;
 	private final ColorScorer colorScorer;
 	private final Client client;
 	private final ItemManager itemManager;
 	private final Exclusions exclusions;
 	private final FilterStore filterStore;
+	private final RandomizerSettings settings;
 
 	private final Map<KitType, List<SlotInfo>> slotToItemsMemo = new HashMap<>();
 	private final Random random = new Random();
@@ -70,21 +69,24 @@ public class Randomizer
 			repopulateMemo();
 		}
 
-		RandomizerIntelligence intelligence = config.randomizerIntelligence();
-		if (intelligence != RandomizerIntelligence.NONE)
+		RandomizerDepth depth = settings.getDepth();
+		if (depth != RandomizerDepth.NONE)
 		{
-			computeLockedColorScores();
+			computeFixedColorScores();
 		}
 		Diff diff = Diff.empty();
 		// first, try to occupy all unlocked slots with items
-		List<SlotInfo> slottedItems = findItems();
+		List<SlotInfo> slottedItems = settings.isItems() ? findItems() : new ArrayList<>();
 		for (SlotInfo item : slottedItems)
 		{
 			diff = Diff.merge(layers.set(item.getSlot(), item, false), diff);
 		}
 
-		// next, try to occupy remaining slots with random kits (no color scoring since they're recolor-able)
-		List<SlotInfo> slottedKits = findKits(slottedItems);
+		// next, try to occupy remaining slots with random kits (no color scoring since they're recolor-able).
+		// a kit would replace the item in its slot, so kits keep away from items that aren't being randomized
+		List<SlotInfo> occupiedItems = settings.isItems() ? slottedItems :
+			new ArrayList<>(layers.getVirtualModels().getItems().getAll().values());
+		List<SlotInfo> slottedKits = findKits(occupiedItems);
 		for (SlotInfo kit : slottedKits)
 		{
 			diff = Diff.merge(layers.set(kit.getSlot(), kit, false), diff);
@@ -129,25 +131,27 @@ public class Randomizer
 		}
 	}
 
-	private void computeLockedColorScores()
+	// scores against the parts of the outfit that won't change: locked slots and those not being randomized
+	private void computeFixedColorScores()
 	{
 		ModelInfo info = layers.getVirtualModels();
-		Map<KitType, Integer> lockedItems = info.getItems().getAll().values().stream()
-			.filter(i -> locks.contains(i.getSlot()))
+		Map<KitType, Integer> fixedItems = info.getItems().getAll().values().stream()
+			.filter(i -> locks.contains(i.getSlot()) || !settings.isItems())
 			.collect(Collectors.toMap(SlotInfo::getSlot, SlotInfo::getItemId));
-		if (locks.isIcon() && info.getIcon() != null && info.getIcon() != JawIcon.NOTHING)
+		boolean iconFixed = locks.isIcon() || !settings.isBaseModels();
+		if (iconFixed && info.getIcon() != null && info.getIcon() != JawIcon.NOTHING)
 		{
 			// consider only the icon part of the model, not the built-in facial hair
 			Integer iconItemId = JawKit.NO_JAW.getIconItemId(info.getIcon());
 			if (iconItemId != null)
 			{
-				lockedItems.put(KitType.JAW, iconItemId);
+				fixedItems.put(KitType.JAW, iconItemId);
 			}
 		}
-		Map<ColorType, Colorable> lockedColors = info.getColors().getAllColorable().entrySet().stream()
-			.filter(e -> locks.getColor(e.getKey()))
+		Map<ColorType, Colorable> fixedColors = info.getColors().getAllColorable().entrySet().stream()
+			.filter(e -> locks.getColor(e.getKey()) || !settings.isColors())
 			.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
-		colorScorer.setPlayerInfo(lockedItems, lockedColors);
+		colorScorer.setPlayerInfo(fixedItems, fixedColors);
 	}
 
 	@VisibleForTesting
@@ -158,8 +162,8 @@ public class Randomizer
 			.collect(Collectors.toList());
 		Collections.shuffle(remainingItemSlots, random);
 		List<SlotInfo> result = new ArrayList<>();
-		RandomizerIntelligence intelligence = config.randomizerIntelligence();
-		ItemFilters filters = filterStore.get();
+		RandomizerDepth depth = settings.getDepth();
+		ItemFilters filters = activeFilters();
 		while (!remainingItemSlots.isEmpty())
 		{
 			KitType slot = remainingItemSlots.remove(0);
@@ -170,12 +174,12 @@ public class Randomizer
 			}
 			List<SlotInfo> slotItems = slotToItemsMemo.getOrDefault(slot, new ArrayList<>());
 			Predicate<SlotInfo> canPick = canPick(slot, new HashSet<>(remainingItemSlots), filters);
-			List<SlotInfo> candidates = ListUtil.takeRandomMatches(slotItems, intelligence.getDepth(), canPick, random);
+			List<SlotInfo> candidates = ListUtil.takeRandomMatches(slotItems, depth.getCandidates(), canPick, random);
 			if (candidates.isEmpty())
 			{
 				continue;
 			}
-			SlotInfo bestMatch = bestColorMatch(candidates, slot, intelligence);
+			SlotInfo bestMatch = bestColorMatch(candidates, slot, depth);
 			result.add(bestMatch);
 			// also remove slots that the match hides
 			bestMatch.getHidden().forEach(remainingItemSlots::remove);
@@ -197,15 +201,20 @@ public class Randomizer
 		};
 	}
 
+	private ItemFilters activeFilters()
+	{
+		return settings.isUseFilters() ? filterStore.get() : ItemFilters.DEFAULT;
+	}
+
 	private boolean matchesFilters(int itemId, ItemFilters filters)
 	{
 		return filters.matches(() -> ItemProperties.of(itemManager.getItemComposition(itemId), itemManager));
 	}
 
-	private SlotInfo bestColorMatch(List<SlotInfo> candidates, KitType slot, RandomizerIntelligence intelligence)
+	private SlotInfo bestColorMatch(List<SlotInfo> candidates, KitType slot, RandomizerDepth depth)
 	{
 		// CURSED picks the worst match instead
-		int multiplier = intelligence == RandomizerIntelligence.CURSED ? -1 : 1;
+		int multiplier = depth == RandomizerDepth.CURSED ? -1 : 1;
 		SlotInfo best = candidates.get(0);
 		double bestScore = Double.NEGATIVE_INFINITY;
 		for (SlotInfo candidate : candidates)
@@ -225,7 +234,7 @@ public class Randomizer
 	{
 		List<SlotInfo> result = new ArrayList<>();
 		Integer gender = layers.getGender();
-		if (gender != null && !config.excludeBaseModels())
+		if (gender != null && settings.isBaseModels())
 		{
 			// check locks and items from last step to ensure kit model can be shown
 			List<KitType> remainingKitSlots = Arrays.stream(KitType.values())
@@ -254,12 +263,12 @@ public class Randomizer
 	@VisibleForTesting
 	JawIcon findIcon()
 	{
-		if (locks.isIcon() || config.excludeBaseModels())
+		if (locks.isIcon() || !settings.isBaseModels())
 		{
 			return null;
 		}
 		JawIcon icon = JawIcon.NOTHING;
-		ItemFilters filters = filterStore.get();
+		ItemFilters filters = activeFilters();
 		List<JawIcon> icons = Arrays.stream(JawIcon.values())
 			.filter(i -> {
 				// "No icon" has no item, so it always passes
@@ -267,9 +276,9 @@ public class Randomizer
 				return itemId == null || matchesFilters(itemId, filters);
 			})
 			.collect(Collectors.toList());
-		// score colors if intelligence is not minimal
-		RandomizerIntelligence intelligence = config.randomizerIntelligence();
-		if (intelligence != RandomizerIntelligence.NONE && intelligence != RandomizerIntelligence.CURSED)
+		// score colors if depth is not minimal
+		RandomizerDepth depth = settings.getDepth();
+		if (depth != RandomizerDepth.NONE && depth != RandomizerDepth.CURSED)
 		{
 			Map<JawIcon, Double> scores = icons.stream()
 				.collect(Collectors.toMap(i -> i, i -> {
@@ -295,11 +304,11 @@ public class Randomizer
 	Map<ColorType, Colorable> findColors()
 	{
 		Map<ColorType, Colorable> result = new HashMap<>();
-		if (config.excludeBaseModels())
+		if (!settings.isColors())
 		{
 			return result;
 		}
-		RandomizerIntelligence intelligence = config.randomizerIntelligence();
+		RandomizerDepth depth = settings.getDepth();
 		for (ColorType colorType : ColorType.values())
 		{
 			if (locks.getColor(colorType))
@@ -309,7 +318,7 @@ public class Randomizer
 			List<Colorable> colorables = Arrays.asList(colorType.getColorables().clone());
 			Collections.shuffle(colorables, random);
 			int limit;
-			switch (intelligence)
+			switch (depth)
 			{
 				case LOW:
 					limit = Math.max(1, colorables.size() / 4);
@@ -324,7 +333,7 @@ public class Randomizer
 				default:
 					limit = 1;
 			}
-			int multiplier = intelligence == RandomizerIntelligence.CURSED ? -1 : 1;
+			int multiplier = depth == RandomizerDepth.CURSED ? -1 : 1;
 			Colorable best = colorables.stream()
 				.limit(limit)
 				.max(Comparator.comparingDouble(c -> colorScorer.score(c, colorType) * multiplier))

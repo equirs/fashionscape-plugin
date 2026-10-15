@@ -147,15 +147,20 @@ restart the client.
 
 </details>
 
+Open **"Options"** to modify the randomizer behavior:
+
+* Depth: higher depths compare more random items on colour, which makes the results look more "matchy". "Cursed" picks
+  the worst match instead.
+* Randomize items, base models (including the icon slot), and colours: uncheck any of these to leave that part of your
+  look unchanged when randomizing.
+* Use search filters: if unchecked, the randomizer will consider every item. Otherwise, it will only consider results
+  that match your filters.
+
 #### Configuration
 
 There is a right-click option to **"copy-fashion"** on other players, which imports their entire look on your character,
 including items, colours, and (if your genders match) base models. Since many other plugins provide player menu entries,
 this feature can be toggled off.
-
-The randomizer has a few **"intelligence"** settings. Higher intelligence means the randomizer results will yield items
-that are similar in colour. Lower intelligence settings are computationally faster. "Cursed" attempts to create the most
-mismatched results in terms of colour scoring.
 
 ## FAQ
 

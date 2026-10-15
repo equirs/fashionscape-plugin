@@ -1,9 +1,8 @@
 package eq.uirs.fashionscape.panel;
 
-import eq.uirs.fashionscape.FashionscapeConfig;
+import eq.uirs.fashionscape.core.utils.ConfigValues;
 import javax.inject.Inject;
 import lombok.RequiredArgsConstructor;
-import net.runelite.client.config.ConfigManager;
 
 /**
  * Persists which collapsible panel sections are open, one config key per section
@@ -11,16 +10,15 @@ import net.runelite.client.config.ConfigManager;
 @RequiredArgsConstructor(onConstructor_ = {@Inject})
 public class ExpandedSections
 {
-	private final ConfigManager configManager;
+	private final ConfigValues config;
 
 	public boolean isExpanded(String key, boolean fallback)
 	{
-		Boolean value = configManager.getConfiguration(FashionscapeConfig.GROUP, key, Boolean.class);
-		return value != null ? value : fallback;
+		return config.get(key, Boolean.class, fallback);
 	}
 
 	public void setExpanded(String key, boolean expanded)
 	{
-		configManager.setConfiguration(FashionscapeConfig.GROUP, key, expanded);
+		config.set(key, expanded);
 	}
 }

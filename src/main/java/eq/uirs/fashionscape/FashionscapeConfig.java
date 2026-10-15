@@ -1,12 +1,10 @@
 package eq.uirs.fashionscape;
 
-import eq.uirs.fashionscape.core.randomizer.RandomizerIntelligence;
 import eq.uirs.fashionscape.panel.search.SortBy;
 import eq.uirs.fashionscape.panel.loadout.LoadoutSort;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
-import net.runelite.client.config.ConfigSection;
 import net.runelite.client.config.Keybind;
 
 @ConfigGroup(FashionscapeConfig.GROUP)
@@ -36,37 +34,6 @@ public interface FashionscapeConfig extends Config
 	default Keybind peekKey()
 	{
 		return Keybind.CTRL;
-	}
-
-	@ConfigSection(
-		name = "Randomizer",
-		description = "Settings relating to the outfit randomizer",
-		position = 4
-	)
-	String randomizerSettings = "randomizerSettings";
-
-	@ConfigItem(
-		position = 0,
-		keyName = "randomizerIntelligence",
-		name = "Intelligence",
-		description = "Randomizer will utilize colour matching with higher settings",
-		section = randomizerSettings
-	)
-	default RandomizerIntelligence randomizerIntelligence()
-	{
-		return RandomizerIntelligence.LOW;
-	}
-
-	@ConfigItem(
-		position = 1,
-		keyName = "excludeBaseModels",
-		name = "Exclude base models",
-		description = "Randomizer will not shuffle base models (e.g., hair) if checked",
-		section = randomizerSettings
-	)
-	default boolean excludeBaseModels()
-	{
-		return false;
 	}
 
 	// region Hidden stuff
