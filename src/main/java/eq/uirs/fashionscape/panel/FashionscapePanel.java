@@ -63,7 +63,9 @@ public class FashionscapePanel extends PluginPanel
 
 	private final SearchClearingPanel tabDisplayPanel;
 	private final MaterialTabGroup tabGroup;
+	private final MaterialTab itemsTab;
 	private final MaterialTab searchTab;
+	private final MaterialTab devTab;
 
 	private final SearchPanel searchPanel;
 	private final KitsPanel kitsPanel;
@@ -155,7 +157,7 @@ public class FashionscapePanel extends PluginPanel
 		randomizerPanel.setFilterCount(filterStore.get().activeCount());
 		randomizerPanel.setVisible(false);
 
-		MaterialTab itemsTab = new MaterialTab("Items", tabGroup, itemsPanel);
+		itemsTab = new MaterialTab("Items", tabGroup, itemsPanel);
 		MaterialTab kitsTab = new MaterialTab("Base", tabGroup, kitsPanel);
 		searchTab = new MaterialTab("Search", tabGroup, searchPanel);
 
@@ -180,16 +182,14 @@ public class FashionscapePanel extends PluginPanel
 		tabGroup.addTab(itemsTab);
 		tabGroup.addTab(kitsTab);
 		tabGroup.addTab(searchTab);
-		if (developerMode)
-		{
-			// there's barely room for this tab; if the label is longer, the tab won't add
-			MaterialTab animsTab = new MaterialTab("Dev", tabGroup, animsPanel);
-			animsTab.setOnSelectEvent(() -> {
-				tabDisplayPanel.shouldClearSearch = true;
-				return true;
-			});
-			tabGroup.addTab(animsTab);
-		}
+		// there's barely room for this tab; if the label is longer, the tab won't add
+		devTab = new MaterialTab("Dev", tabGroup, animsPanel);
+		devTab.setOnSelectEvent(() -> {
+			tabDisplayPanel.shouldClearSearch = true;
+			return true;
+		});
+		devTab.setVisible(false);
+		tabGroup.addTab(devTab);
 		tabGroup.select(itemsTab);
 
 		JPanel topPanel = new JPanel(new BorderLayout());
@@ -331,6 +331,15 @@ public class FashionscapePanel extends PluginPanel
 		{
 			searchPanel.onLookChanged();
 		}
+	}
+
+	public void setDevTabVisible(boolean visible)
+	{
+		if (!visible && devTab.isSelected())
+		{
+			tabGroup.select(itemsTab);
+		}
+		devTab.setVisible(visible);
 	}
 
 	private JPanel setUpButtonPanel()

@@ -12,6 +12,7 @@ public interface FashionscapeConfig extends Config
 {
 	String GROUP = "fashionscape";
 	String KEY_IMPORT_MENU_ENTRY = "copyMenuEntry";
+	String KEY_DEVELOPER_OPTIONS = "showDeveloperOptions";
 	String KEY_REAL_KITS = "realKitIds";
 
 	@ConfigItem(
@@ -34,6 +35,17 @@ public interface FashionscapeConfig extends Config
 	default Keybind peekKey()
 	{
 		return Keybind.CTRL;
+	}
+
+	@ConfigItem(
+		position = 4,
+		keyName = KEY_DEVELOPER_OPTIONS,
+		name = "Show dev mode options",
+		description = "Only applies when running RuneLite in developer mode"
+	)
+	default boolean showDeveloperOptions()
+	{
+		return true;
 	}
 
 	// region Hidden stuff

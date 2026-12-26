@@ -20,6 +20,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import javax.inject.Inject;
 import javax.inject.Named;
 import javax.inject.Provider;
+import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
@@ -175,10 +176,7 @@ public class FashionscapePlugin extends Plugin
 		fashionManager.startUp();
 		loadoutStore.load();
 		executor.execute(this::migrateLegacyFiles);
-		if (developerMode)
-		{
-			overlayManager.add(debugOverlay);
-		}
+		refreshDeveloperOptions();
 		getEventSubscribers().forEach(eventBus::register);
 		keyManager.registerKeyListener(peekListener);
 	}
@@ -192,10 +190,7 @@ public class FashionscapePlugin extends Plugin
 		menuManager.get().removePlayerMenuItem(COPY_PLAYER);
 		clientThread.invokeLater(() -> fashionManager.shutDown());
 		clientToolbar.removeNavigation(navButton);
-		if (developerMode)
-		{
-			overlayManager.remove(debugOverlay);
-		}
+		overlayManager.remove(debugOverlay);
 		getEventSubscribers().forEach(eventBus::unregister);
 	}
 
@@ -252,6 +247,10 @@ public class FashionscapePlugin extends Plugin
 		{
 			refreshMenuEntries();
 		}
+		else if (event.getKey().equals(FashionscapeConfig.KEY_DEVELOPER_OPTIONS))
+		{
+			refreshDeveloperOptions();
+		}
 	}
 
 	@Subscribe
@@ -294,6 +293,20 @@ public class FashionscapePlugin extends Plugin
 		{
 			menuManager.get().removePlayerMenuItem(COPY_PLAYER);
 		}
+	}
+
+	private void refreshDeveloperOptions()
+	{
+		boolean show = developerMode && config.showDeveloperOptions();
+		if (show)
+		{
+			overlayManager.add(debugOverlay);
+		}
+		else
+		{
+			overlayManager.remove(debugOverlay);
+		}
+		SwingUtilities.invokeLater(() -> panel.setDevTabVisible(show));
 	}
 
 	private void migrateLegacyFiles()
