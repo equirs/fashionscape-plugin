@@ -10,18 +10,22 @@ different combinations of models look like on them.
 ***Disclaimer:*** This plugin isn't intended to be on all the time. Use at your own risk in dangerous areas of the game.
 Your animations may only be correct while your character is idle.
 
-## Update 2026 October part two: search filters
+## Update 2026 December: randomizer
 
-The search tab now supports **filters**, so you can narrow results down by more than just slots.
+The randomizer now has its own panel with more controls and options.
 
-* Two buttons under the search bar expand or collapse the **slots** and **filters** sections.
-* Filters include f2p/members, whether the item has combat stats, tradeability (on the GE), and value (GE price or
-  high alch, with a min/max range). Filters are saved between sessions.
-* There's a new **"GE price"** sort option, which shows each item's price.
-* The "all" slot now shows results for an empty search. Results also show how many items match your query + filters.
-* "Exclude members items" now only affects the randomizer (in a future update, the randomizer will take filters into
-  account). Search now uses a separate "membership" filter instead.
-* The jaw icon slot in the "base" tab is always shown now.
+* The randomizer button opens the panel instead of randomizing directly. **Right-click** the button to randomize
+  without opening it.
+* The randomizer now follows your search filters. This replaces the "exclude members items" setting: set the membership
+  filter to f2p if you want the old behaviour. You can turn off "Use search filters" to include every item.
+* Locks have moved to the randomizer panel, and they now only affect the randomizer. You can change, clear, or undo locked
+  slots here. Locks reset when you restart the client.
+* **Right-click** a slot or colour in the "Locks" section to reroll only that lock/colour.
+* The randomizer settings moved from the plugin config to the panel's "Options" section. "Intelligence" is now called
+  "Depth", and you can choose whether to randomize items, base models, and colours.
+* A new **timer** option can randomize for you every few seconds.
+* Randomizing is now more efficient, and you can now undo up to 20 changes (previously 10).
+* "Soft clear" has been removed, since clearing no longer affects locks.
 
 See the [changelog](https://github.com/equirs/fashionscape-plugin/blob/master/CHANGELOG.md) for earlier updates.
 
@@ -148,7 +152,7 @@ restart the client.
 
 </details>
 
-Open **"Options"** to modify the randomizer behavior:
+Open **"Options"** to modify the randomizer behaviour:
 
 * Depth: higher depths compare more random items on colour, which makes the results look more "matchy". "Cursed" picks
   the worst match instead.
@@ -157,7 +161,8 @@ Open **"Options"** to modify the randomizer behavior:
 * Use search filters: if unchecked, the randomizer will consider every item. Otherwise, it will only consider results
   that match your filters.
 * Randomize every N seconds: keeps randomizing on a timer (3 seconds at the fastest). The randomizer button turns orange
-  while the timer runs. It stops when you log out or if there's nothing left to randomize.
+  while the timer runs. It stops when you randomize manually, click the clear button, log out, or if there's nothing
+  left to randomize.
 
 #### Configuration
 

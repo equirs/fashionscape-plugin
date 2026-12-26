@@ -1,5 +1,22 @@
 # Changelog
 
+## Update 2026 December: randomizer
+
+The randomizer now has its own panel with more controls and options.
+
+* The randomizer button opens the panel instead of randomizing directly. **Right-click** the button to randomize
+  without opening it.
+* The randomizer now follows your search filters. This replaces the "exclude members items" setting: set the membership
+  filter to f2p if you want the old behaviour. You can turn off "Use search filters" to include every item.
+* Locks have moved to the randomizer panel, and they now only affect the randomizer. You can change, clear, or undo locked
+  slots here. Locks reset when you restart the client.
+* **Right-click** a slot or colour in the "Locks" section to reroll only that lock/colour.
+* The randomizer settings moved from the plugin config to the panel's "Options" section. "Intelligence" is now called
+  "Depth", and you can choose whether to randomize items, base models, and colours.
+* A new **timer** option can randomize for you every few seconds.
+* Randomizing is now more efficient, and you can now undo up to 20 changes (previously 10).
+* "Soft clear" has been removed, since clearing no longer affects locks.
+
 ## Update 2026 October part two: search filters
 
 The search tab now supports **filters**, so you can narrow results down by more than just slots.
