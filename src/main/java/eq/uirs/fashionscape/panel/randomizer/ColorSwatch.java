@@ -1,6 +1,6 @@
 package eq.uirs.fashionscape.panel.randomizer;
 
-import java.awt.AlphaComposite;
+import eq.uirs.fashionscape.panel.PanelUtil;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -32,20 +32,7 @@ class ColorSwatch
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		g.setColor(fill);
 		g.fillRoundRect(0, 0, size, size, ARC, ARC);
-		g.drawImage(tint(scaledGlyph, glyphColor(fill)), GLYPH_INSET, GLYPH_INSET, null);
-		g.dispose();
-		return result;
-	}
-
-	// keeps the image's alpha, unlike ImageUtil.fillImage, so anti-aliased edges stay smooth
-	private static BufferedImage tint(BufferedImage image, Color color)
-	{
-		BufferedImage result = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
-		Graphics2D g = result.createGraphics();
-		g.drawImage(image, 0, 0, null);
-		g.setComposite(AlphaComposite.SrcIn);
-		g.setColor(color);
-		g.fillRect(0, 0, image.getWidth(), image.getHeight());
+		g.drawImage(PanelUtil.tint(scaledGlyph, glyphColor(fill)), GLYPH_INSET, GLYPH_INSET, null);
 		g.dispose();
 		return result;
 	}

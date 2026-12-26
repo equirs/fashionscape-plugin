@@ -10,6 +10,8 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JSpinner;
+import javax.swing.SpinnerNumberModel;
 
 /**
  * Randomizer options: color matching depth, which parts to randomize, and whether to use the search filters
@@ -17,8 +19,10 @@ import javax.swing.JPanel;
 class OptionsSection extends JPanel
 {
 	private final Runnable onOptionsChanged;
+	private final JCheckBox timerBox = new JCheckBox("Randomize every");
 
-	OptionsSection(RandomizerSettings settings, Runnable onOptionsChanged)
+	// onTimerChanged receives whether the timer should run. It also runs when the interval changes while on
+	OptionsSection(RandomizerSettings settings, Runnable onOptionsChanged, Consumer<Boolean> onTimerChanged)
 	{
 		this.onOptionsChanged = onOptionsChanged;
 		JPanel section = SectionLayout.createSection();
@@ -51,6 +55,40 @@ class OptionsSection extends JPanel
 			0);
 		SectionLayout.addRow(section, createCheckBox("Use search filters", settings.isUseFilters(),
 			settings::setUseFilters), 5);
+		SectionLayout.addRow(section, createTimerRow(settings, onTimerChanged), 5);
+	}
+
+	// shows the timer state without reporting a change
+	void setTimerRunning(boolean running)
+	{
+		timerBox.setSelected(running);
+	}
+
+	private JPanel createTimerRow(RandomizerSettings settings, Consumer<Boolean> onTimerChanged)
+	{
+		timerBox.setOpaque(false);
+		timerBox.setFocusable(false);
+		timerBox.setForeground(Color.WHITE);
+		timerBox.addActionListener(e -> onTimerChanged.accept(timerBox.isSelected()));
+		JSpinner seconds = new JSpinner(new SpinnerNumberModel(settings.getTimerSeconds(),
+			RandomizerSettings.MIN_TIMER_SECONDS, RandomizerSettings.MAX_TIMER_SECONDS, 1));
+		// fits the largest interval without widening the panel
+		((JSpinner.DefaultEditor) seconds.getEditor()).getTextField().setColumns(3);
+		seconds.addChangeListener(e -> {
+			settings.setTimerSeconds((Integer) seconds.getValue());
+			if (timerBox.isSelected())
+			{
+				onTimerChanged.accept(true);
+			}
+		});
+		JLabel unit = new JLabel("s");
+		unit.setForeground(Color.WHITE);
+		JPanel row = new JPanel(new BorderLayout(5, 0));
+		row.setOpaque(false);
+		row.add(timerBox, BorderLayout.WEST);
+		row.add(seconds, BorderLayout.CENTER);
+		row.add(unit, BorderLayout.EAST);
+		return row;
 	}
 
 	private JCheckBox createCheckBox(String text, boolean selected, Consumer<Boolean> save)

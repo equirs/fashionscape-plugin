@@ -8,6 +8,7 @@ import eq.uirs.fashionscape.core.event.IconLockChanged;
 import eq.uirs.fashionscape.core.event.ItemChanged;
 import eq.uirs.fashionscape.core.event.LockChanged;
 import eq.uirs.fashionscape.core.randomizer.RandomizerSettings;
+import eq.uirs.fashionscape.core.randomizer.RandomizerTimer;
 import eq.uirs.fashionscape.panel.ExpandedSections;
 import eq.uirs.fashionscape.panel.PanelUtil;
 import eq.uirs.fashionscape.panel.SectionToggle;
@@ -20,6 +21,7 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.game.ItemManager;
@@ -46,29 +48,36 @@ public class RandomizerPanel extends JPanel
 
 	private final FashionManager fashionManager;
 	private final RandomizerSettings settings;
+	private final RandomizerTimer timer;
+	private final Actions actions;
 	private final JButton randomizeButton = new JButton("Randomize", PanelUtil.icon("shuffle"));
 	private final JLabel filtersLabel = SectionLayout.createLabel("");
 	private final LocksSection locksSection;
+	private final OptionsSection optionsSection;
 	private final SectionToggle locksToggle;
 	private int filterCount;
 
 	public RandomizerPanel(FashionManager fashionManager, ItemManager itemManager, ClientThread clientThread,
-						   ExpandedSections sections, RandomizerSettings settings, Actions actions)
+						   ExpandedSections sections, RandomizerSettings settings, RandomizerTimer timer,
+						   Actions actions)
 	{
 		this.fashionManager = fashionManager;
 		this.settings = settings;
+		this.timer = timer;
+		this.actions = actions;
 		setLayout(new GridBagLayout());
 		setBackground(ColorScheme.DARK_GRAY_COLOR);
 		setBorder(new EmptyBorder(5, 10, 0, 10));
 
 		randomizeButton.setFocusPainted(false);
 		randomizeButton.addMouseListener(PanelUtil.hoverCursor(randomizeButton));
-		randomizeButton.addActionListener(e -> actions.changeLook(fashionManager::shuffle));
+		randomizeButton.addActionListener(e -> randomize());
 		setUpFiltersLabel(actions);
 
 		locksSection = new LocksSection(fashionManager, itemManager, clientThread, actions::changeLook,
 			this::refreshControls);
-		OptionsSection optionsSection = new OptionsSection(settings, this::refreshControls);
+		optionsSection = new OptionsSection(settings, this::refreshControls, this::setTimerOn);
+		optionsSection.setTimerRunning(timer.isRunning());
 		locksToggle = createSectionToggle("locks", locksSection, sections, KEY_LOCKS_EXPANDED);
 		SectionToggle optionsToggle = createSectionToggle("options", optionsSection, sections, KEY_OPTIONS_EXPANDED);
 		optionsToggle.setText("Options");
@@ -90,11 +99,23 @@ public class RandomizerPanel extends JPanel
 		return randomizeButton.isEnabled();
 	}
 
+	// a manual randomize stops the timer
+	public void randomize()
+	{
+		timer.stop();
+		actions.changeLook(fashionManager::shuffle);
+	}
+
 	// line stays hidden while no filters are active, or if the randomizer ignores them
 	public void setFilterCount(int count)
 	{
 		filterCount = count;
 		refreshControls();
+	}
+
+	public void setTimerRunning(boolean running)
+	{
+		optionsSection.setTimerRunning(running);
 	}
 
 	public void onLockChanged(LockChanged e)
@@ -125,6 +146,34 @@ public class RandomizerPanel extends JPanel
 	public void onIconChanged(IconChanged e)
 	{
 		locksSection.onIconChanged(e);
+	}
+
+	// restarts a running timer, e.g. with a new interval
+	private void setTimerOn(boolean on)
+	{
+		if (on)
+		{
+			timer.start(settings.getTimerSeconds(), this::onTimerTick);
+		}
+		else
+		{
+			timer.stop();
+		}
+	}
+
+	// runs on the timer's thread
+	private void onTimerTick()
+	{
+		SwingUtilities.invokeLater(() -> {
+			if (canRandomize())
+			{
+				actions.changeLook(fashionManager::shuffle);
+			}
+			else
+			{
+				timer.stop();
+			}
+		});
 	}
 
 	private void refreshControls()

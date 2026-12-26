@@ -12,12 +12,16 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor(onConstructor_ = {@Inject})
 public class RandomizerSettings
 {
+	public static final int MIN_TIMER_SECONDS = 3;
+	public static final int MAX_TIMER_SECONDS = 600;
+
 	// kept from when depth was the "intelligence" plugin setting
 	private static final String KEY_DEPTH = "randomizerIntelligence";
 	private static final String KEY_ITEMS = "randomizeItems";
 	private static final String KEY_BASE_MODELS = "randomizeBaseModels";
 	private static final String KEY_COLORS = "randomizeColors";
 	private static final String KEY_USE_FILTERS = "randomizerUseFilters";
+	private static final String KEY_TIMER_SECONDS = "randomizerTimerSeconds";
 	// the old "exclude base models" plugin setting, which also excluded colors
 	private static final String KEY_LEGACY_EXCLUDE_BASE = "excludeBaseModels";
 
@@ -76,6 +80,17 @@ public class RandomizerSettings
 	public void setUseFilters(boolean useFilters)
 	{
 		config.set(KEY_USE_FILTERS, useFilters);
+	}
+
+	public int getTimerSeconds()
+	{
+		int seconds = config.get(KEY_TIMER_SECONDS, Integer.class, 5);
+		return Math.max(MIN_TIMER_SECONDS, Math.min(MAX_TIMER_SECONDS, seconds));
+	}
+
+	public void setTimerSeconds(int seconds)
+	{
+		config.set(KEY_TIMER_SECONDS, seconds);
 	}
 
 	private void migrateExcludeBase()

@@ -9,6 +9,7 @@ import eq.uirs.fashionscape.core.loadout.ActiveLoadouts;
 import eq.uirs.fashionscape.core.loadout.LegacyFileMigration;
 import eq.uirs.fashionscape.core.loadout.LoadoutStore;
 import eq.uirs.fashionscape.core.model.ModelInfo;
+import eq.uirs.fashionscape.core.randomizer.RandomizerTimer;
 import eq.uirs.fashionscape.overlay.DebugOverlay;
 import eq.uirs.fashionscape.panel.FashionscapePanel;
 import eq.uirs.fashionscape.remote.RemoteDataHandler;
@@ -75,6 +76,9 @@ public class FashionscapePlugin extends Plugin
 
 	@Inject
 	private FashionManager fashionManager;
+
+	@Inject
+	private RandomizerTimer randomizerTimer;
 
 	@Inject
 	private FashionscapeConfig config;
@@ -182,6 +186,7 @@ public class FashionscapePlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
+		randomizerTimer.stop();
 		keyManager.unregisterKeyListener(peekListener);
 		remote.removeListeners();
 		menuManager.get().removePlayerMenuItem(COPY_PLAYER);
@@ -258,6 +263,7 @@ public class FashionscapePlugin extends Plugin
 		}
 		else if (hasLoggedIn && event.getGameState() == GameState.LOGIN_SCREEN)
 		{
+			randomizerTimer.stop();
 			fashionManager.onLogout();
 			hasLoggedIn = false;
 		}

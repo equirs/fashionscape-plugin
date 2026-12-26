@@ -59,6 +59,15 @@ public class RandomizerSettingsTest
 	}
 
 	@Test
+	void timerSecondsStayInRange()
+	{
+		when(configManager.getConfiguration(GROUP, "randomizerTimerSeconds", Integer.class)).thenReturn(1);
+		assertEquals(RandomizerSettings.MIN_TIMER_SECONDS, settings.getTimerSeconds());
+		when(configManager.getConfiguration(GROUP, "randomizerTimerSeconds", Integer.class)).thenReturn(100_000);
+		assertEquals(RandomizerSettings.MAX_TIMER_SECONDS, settings.getTimerSeconds());
+	}
+
+	@Test
 	void depthKeepsTheIntelligenceKey()
 	{
 		when(configManager.getConfiguration(GROUP, "randomizerIntelligence", RandomizerDepth.class))

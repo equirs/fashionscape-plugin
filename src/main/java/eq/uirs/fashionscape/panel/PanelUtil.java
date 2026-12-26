@@ -1,7 +1,10 @@
 package eq.uirs.fashionscape.panel;
 
+import java.awt.AlphaComposite;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.Graphics2D;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -15,6 +18,19 @@ public class PanelUtil
 	public static BufferedImage image(String name)
 	{
 		return ImageUtil.loadImageResource(PanelUtil.class, name + ".png");
+	}
+
+	// keeps the image's alpha, unlike ImageUtil.fillImage, so anti-aliased edges stay smooth
+	public static BufferedImage tint(BufferedImage image, Color color)
+	{
+		BufferedImage result = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = result.createGraphics();
+		g.drawImage(image, 0, 0, null);
+		g.setComposite(AlphaComposite.SrcIn);
+		g.setColor(color);
+		g.fillRect(0, 0, image.getWidth(), image.getHeight());
+		g.dispose();
+		return result;
 	}
 
 	// returns image icon `name`.png from panel resources

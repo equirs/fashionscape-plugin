@@ -156,6 +156,8 @@ Open **"Options"** to modify the randomizer behavior:
   look unchanged when randomizing.
 * Use search filters: if unchecked, the randomizer will consider every item. Otherwise, it will only consider results
   that match your filters.
+* Randomize every N seconds: keeps randomizing on a timer (3 seconds at the fastest). The randomizer button turns orange
+  while the timer runs. It stops when you log out or if there's nothing left to randomize.
 
 #### Configuration
 

@@ -13,8 +13,10 @@ import eq.uirs.fashionscape.core.event.KitChanged;
 import eq.uirs.fashionscape.core.event.KnownKitChanged;
 import eq.uirs.fashionscape.core.event.LoadoutsChanged;
 import eq.uirs.fashionscape.core.event.LockChanged;
+import eq.uirs.fashionscape.core.event.RandomizerTimerChanged;
 import eq.uirs.fashionscape.core.filter.FilterStore;
 import eq.uirs.fashionscape.core.randomizer.RandomizerSettings;
+import eq.uirs.fashionscape.core.randomizer.RandomizerTimer;
 import eq.uirs.fashionscape.panel.loadout.LoadoutsPanel;
 import eq.uirs.fashionscape.panel.randomizer.RandomizerPanel;
 import eq.uirs.fashionscape.panel.search.SearchPanel;
@@ -29,6 +31,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import javax.inject.Inject;
 import javax.inject.Named;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
@@ -52,6 +55,7 @@ public class FashionscapePanel extends PluginPanel
 	private final ClientThread clientThread;
 	private final FashionManager fashionManager;
 	private final RemoteDataHandler remote;
+	private final RandomizerTimer randomizerTimer;
 
 	private JButton undo;
 	private JButton redo;
@@ -97,13 +101,14 @@ public class FashionscapePanel extends PluginPanel
 	public FashionscapePanel(SearchPanel searchPanel, KitsPanel kitsPanel, DebugAnimationsPanel animsPanel,
 							 LoadoutsPanel loadoutsPanel, FashionManager fashionManager, FilterStore filterStore,
 							 ExpandedSections expandedSections, RandomizerSettings randomizerSettings,
-							 ItemManager itemManager, ClientThread clientThread, RemoteDataHandler remote,
-							 @Named("developerMode") boolean developerMode)
+							 RandomizerTimer randomizerTimer, ItemManager itemManager, ClientThread clientThread,
+							 RemoteDataHandler remote, @Named("developerMode") boolean developerMode)
 	{
 		super(false);
 		this.clientThread = clientThread;
 		this.fashionManager = fashionManager;
 		this.remote = remote;
+		this.randomizerTimer = randomizerTimer;
 		tabDisplayPanel = new SearchClearingPanel(searchPanel);
 		tabGroup = new MaterialTabGroup(tabDisplayPanel);
 		networkErrorPanel = new NetworkErrorPanel();
@@ -133,20 +138,20 @@ public class FashionscapePanel extends PluginPanel
 		loadoutsPanel.setOnClose(this::closeLoadouts);
 		loadoutsPanel.setCanSave(hasVirtuals());
 		randomizerPanel = new RandomizerPanel(fashionManager, itemManager, clientThread, expandedSections,
-			randomizerSettings, new RandomizerPanel.Actions()
+			randomizerSettings, randomizerTimer, new RandomizerPanel.Actions()
+		{
+			@Override
+			public void changeLook(Runnable change)
 			{
-				@Override
-				public void changeLook(Runnable change)
-				{
-					FashionscapePanel.this.changeLook(change);
-				}
+				FashionscapePanel.this.changeLook(change);
+			}
 
-				@Override
-				public void showSearchFilters()
-				{
-					FashionscapePanel.this.showSearchFilters();
-				}
-			});
+			@Override
+			public void showSearchFilters()
+			{
+				FashionscapePanel.this.showSearchFilters();
+			}
+		});
 		randomizerPanel.setFilterCount(filterStore.get().activeCount());
 		randomizerPanel.setVisible(false);
 
@@ -222,6 +227,20 @@ public class FashionscapePanel extends PluginPanel
 	public void onColorLockChanged(ColorLockChanged e)
 	{
 		randomizerPanel.onColorLockChanged(e);
+	}
+
+	@Subscribe
+	public void onRandomizerTimerChanged(RandomizerTimerChanged e)
+	{
+		boolean running = e.isRunning();
+		SwingUtilities.invokeLater(() -> {
+			randomizerPanel.setTimerRunning(running);
+			// tints the button so a running timer shows while the panel is closed
+			ImageIcon icon = running ? new ImageIcon(PanelUtil.tint(PanelUtil.image("shuffle"),
+				ColorScheme.BRAND_ORANGE)) : PanelUtil.icon("shuffle");
+			randomizerButton.setIcon(icon);
+			randomizerButton.setToolTipText(running ? "Randomizer (timer on)" : "Randomizer");
+		});
 	}
 
 	@Subscribe
@@ -362,7 +381,7 @@ public class FashionscapePanel extends PluginPanel
 			{
 				if (SwingUtilities.isRightMouseButton(e) && randomizerPanel.canRandomize())
 				{
-					changeLook(fashionManager::shuffle);
+					randomizerPanel.randomize();
 				}
 			}
 		});
@@ -402,10 +421,10 @@ public class FashionscapePanel extends PluginPanel
 
 		clear = new JButton(PanelUtil.icon("clear"));
 		clear.setToolTipText("Clear all");
-		clear.addActionListener(e -> clientThread.invokeLater(() -> {
-			fashionManager.clear();
-			onLookChanged();
-		}));
+		clear.addActionListener(e -> {
+			randomizerTimer.stop();
+			changeLook(fashionManager::clear);
+		});
 		clear.setFocusPainted(false);
 		clear.addMouseListener(PanelUtil.hoverCursor(this));
 		checkButtonEnabled(clear);
